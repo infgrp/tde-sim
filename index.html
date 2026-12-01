@@ -22,9 +22,9 @@
   .panel{position:fixed;background:var(--glass);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
     border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);
     font-size:13px;line-height:1.45}
-  #left{left:16px;top:16px;width:320px;max-height:calc(100vh - 318px);overflow-y:auto;scrollbar-width:thin}
-  #right{right:16px;top:16px;width:270px}
-  #bottom{left:16px;bottom:16px;width:320px}
+  #left{left:16px;top:16px;width:330px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin}
+  #right{right:16px;top:16px;width:280px}
+  #bottom{right:16px;bottom:52px;width:330px}
   h1{font-size:18px;margin:0 0 4px;font-weight:700;letter-spacing:.2px}
   .sub{margin:0 0 10px;color:var(--dim);font-size:12px}
   ol.phases{list-style:none;padding:0;margin:0 0 8px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
@@ -60,7 +60,8 @@
   #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);font-size:15px;color:var(--text);z-index:9}
   #overlay.hide{display:none}
   .note{font-size:11px;color:var(--dim);margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
-  @media (max-width:900px){#left{width:260px;max-height:calc(100vh - 32px)}#right,#bottom{display:none}}
+  body.shot .panel, body.shot #hint{display:none}
+  @media (max-width:900px){#left{width:260px}#right,#bottom{display:none}}
 </style>
 </head>
 <body>
@@ -75,7 +76,14 @@
   <p id="phaseDesc"></p>
 
   <label class="row">침투 계수 β = r<sub>t</sub> / r<sub>p</sub> <span class="v" id="betaV">1.0</span>
-    <input type="range" id="beta" min="0.5" max="4" step="0.1" value="1"></label>
+    <input type="range" id="beta" min="0.5" max="4" step="0.05" value="1"></label>
+  <label class="row">별의 내부 구조
+    <select id="poly">
+      <option value="1.5">폴리트로프 n = 1.5 (완전 대류 · 작은 별)</option>
+      <option value="3">폴리트로프 n = 3 (태양형 · 중심이 단단함)</option>
+    </select></label>
+  <label class="row">별 표면 온도 <span class="v" id="tsV">5,800 K</span>
+    <input type="range" id="ts" min="3000" max="12000" step="100" value="5800"></label>
   <label class="row">시간 배속 <span class="v" id="speedV">자동</span>
     <input type="range" id="speed" min="0.5" max="150" step="0.5" value="5"></label>
   <div class="chk"><input type="checkbox" id="auto" checked><label for="auto">자동 배속 (근점 근처는 느리게, 되돌아올 때는 빠르게)</label></div>
@@ -94,19 +102,20 @@
     </select></label>
   <div class="chk"><input type="checkbox" id="guides" checked><label for="guides">궤도 · 조석 반지름 표시</label></div>
   <details class="adv">
-    <summary>렌더 설정 (중력 렌즈 · 원반 색)</summary>
+    <summary>렌더 설정 (중력 렌즈 · 색 · 원반)</summary>
     <label class="row">중력 렌즈 품질 (광선 추적 정밀도)
       <select id="lq">
         <option value="2.6">낮음 (빠름)</option>
         <option value="1.6" selected>보통</option>
         <option value="1">높음</option>
       </select></label>
-    <label class="row">도플러 빔 효과 (1 = 물리값) <span class="v" id="dopV">1.00</span>
+    <label class="row">도플러 · 중력 편이 (1 = 물리값) <span class="v" id="dopV">1.00</span>
       <input type="range" id="dop" min="0" max="1" step="0.05" value="1"></label>
-    <label class="row">원반 밝기 <span class="v" id="dgV">1.0</span>
-      <input type="range" id="dg" min="0.2" max="3" step="0.1" value="1"></label>
-    <label class="row">원반 안쪽 온도 (K, 낮을수록 붉다) <span class="v" id="tinV">5500</span>
-      <input type="range" id="tin" min="3000" max="20000" step="250" value="5500"></label>
+    <div class="chk"><input type="checkbox" id="ae" checked><label for="ae">자동 노출 (원반이 생기면 원반에 맞춘다)</label></div>
+    <label class="row">노출 보정 <span class="v" id="expoV">+0.0 EV</span>
+      <input type="range" id="expo" min="-4" max="4" step="0.1" value="0"></label>
+    <label class="row">원반 온도 눈금 T<sub>D</sub> <span class="v" id="tdV">7,000 K</span>
+      <input type="range" id="td" min="3.5" max="4.7" step="0.01" value="3.845"></label>
     <label class="row">원반 두께 (높이 / 반지름) <span class="v" id="hrV">0.040</span>
       <input type="range" id="hr" min="0.01" max="0.12" step="0.005" value="0.04"></label>
   </details>
@@ -115,7 +124,7 @@
     <button id="pause">일시정지</button>
     <button id="skip" title="되돌아오기 직전까지, 그 뒤로는 5000 단위씩">▶▶ 건너뛰기</button>
   </div>
-  <p class="note">길이 단위 = 슈바르츠실트 반지름 r<sub>s</sub>. 보이도록 별 크기와 조석 반지름을 실제보다 크게 잡았습니다 (조석 반지름 18 r<sub>s</sub>, 별 반지름 7 r<sub>s</sub>). 블랙홀 근처는 슈바르츠실트 시공간의 빛 경로를 화소마다 추적해 그립니다.</p>
+  <p class="note">길이 단위 = 슈바르츠실트 반지름 r<sub>s</sub>, GM = 1, c² = 2. 보이도록 별을 실제보다 크게 잡았습니다 (조석 반지름 18 r<sub>s</sub>, 별 반지름 7 r<sub>s</sub>, 별 질량 = 블랙홀의 (7/18)³). 별은 자체 중력과 단열 압력으로 묶인 폴리트로프 입자 덩어리이고, 모든 입자는 슈바르츠실트 시공간의 측지선을 따라 움직입니다. 블랙홀 근처는 빛 경로를 화소마다 추적해 그립니다.</p>
 </div>
 
 <div class="panel" id="right">
@@ -128,11 +137,12 @@
 
 <div class="panel" id="bottom">
   <div class="kv"><span>별 물질의 행방</span><b id="massNote">&nbsp;</b></div>
-  <div class="bar"><i id="bStream" style="background:#ffb257"></i><i id="bEsc" style="background:#ff6a4d"></i><i id="bDisk" style="background:#cfe3ff"></i><i id="bBH" style="background:#4a5468"></i></div>
+  <div class="bar"><i id="bCore" style="background:#fff1c9"></i><i id="bStream" style="background:#ffb257"></i><i id="bEsc" style="background:#ff6a4d"></i><i id="bDisk" style="background:#8fc3ff"></i><i id="bBH" style="background:#4a5468"></i></div>
   <div class="legend">
+    <div><em style="background:#fff1c9"></em>별에 남음 <b id="pCore">-</b></div>
     <div><em style="background:#ffb257"></em>묶여 되돌아오는 흐름 <b id="pStream">-</b></div>
     <div><em style="background:#ff6a4d"></em>탈출 <b id="pEsc">-</b></div>
-    <div><em style="background:#cfe3ff"></em>강착원반 <b id="pDisk">-</b></div>
+    <div><em style="background:#8fc3ff"></em>강착원반 <b id="pDisk">-</b></div>
     <div><em style="background:#4a5468"></em>블랙홀로 흡수 <b id="pBH">-</b></div>
   </div>
   <canvas id="graph" width="580" height="168"></canvas>
@@ -157,27 +167,31 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-/* ───────── 물리 상수 (GM = 1, r_s = 1) ───────── */
-const MU = 1, RS = 1, RT = 18, RSTAR = 7, R0 = 130;
+/* ───────── 물리 상수 (GM = 1, r_s = 2GM/c² = 1 → c² = 2) ───────── */
+const MU = 1, RS = 1, C2 = 2, RT = 18, RSTAR = 7, R0 = 130;
+const MSTAR = MU * (RSTAR / RT) ** 3;          // r_t = R*(M/m*)^{1/3}
 const ISCO = 3 * RS;
 
 const q = new URLSearchParams(location.search);
+if (q.has('shot')) document.body.classList.add('shot');
 const P = {
   beta: +(q.get('beta') || 1),
   N: +(q.get('n') || 512),
-  speed: 5, auto: true, guides: true, view: q.get('view') || 'orbit', paused: false,
-  lq: +(q.get('q') || 1.6), doppler: 1, diskGain: 1, tIn: +(q.get('tin') || 5500), hRel: +(q.get('h') || 0.04),
+  poly: +(q.get('poly') || 1.5),
+  tStar: +(q.get('ts') || 5800),
+  speed: 5, auto: true, guides: !q.has('noguide'), view: q.get('view') || 'orbit', paused: q.has('pause'),
+  lq: +(q.get('q') || 1.6), doppler: 1, expo: 1, autoExpo: !q.has('noae'), tD: +(q.get('td') || 7000), hRel: +(q.get('h') || 0.04),
 };
 const $ = (id) => document.getElementById(id);
 const overlay = $('overlay');
 
 /* ───────── 렌더러 ───────── */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('shot') });
+renderer.setPixelRatio(q.has('pr') ? +q.get('pr') : Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 const DPR = renderer.getPixelRatio();
 const canFloatBlend = renderer.extensions.has('EXT_float_blend');
 if (!renderer.extensions.has('EXT_color_buffer_float')) {
@@ -187,69 +201,140 @@ if (!renderer.extensions.has('EXT_color_buffer_float')) {
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 6000);
-camera.up.set(0, 0, 1);                       // 궤도면(xy)의 법선이 위 — 회전해도 원반 기울기가 유지된다
-const INCL = THREE.MathUtils.degToRad(14);    // 원반면 위로 올려다보는 각
+camera.up.set(0, 0, 1);                       // 궤도면(xy)의 법선이 위
+const INCL = THREE.MathUtils.degToRad(14);
 camera.position.set(125 * Math.cos(INCL) * Math.cos(-1.75), 125 * Math.cos(INCL) * Math.sin(-1.75), 125 * Math.sin(INCL));
+if (q.has('cam')) { const [d, az, el] = q.get('cam').split(',').map(Number); const e = THREE.MathUtils.degToRad(el), a = THREE.MathUtils.degToRad(az); camera.position.set(d * Math.cos(e) * Math.cos(a), d * Math.cos(e) * Math.sin(a), d * Math.sin(e)); }
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.06;
 controls.minDistance = 4; controls.maxDistance = 2500;
 controls.minPolarAngle = 0.03; controls.maxPolarAngle = Math.PI - 0.03;
-let wantDist = null;   // 시점을 바꿀 때 한 번 끌어다 놓는 거리
+let wantDist = null;
 controls.autoRotateSpeed = 0.3;
 
-/* ───────── 별의 궤도: 입자와 같은 퍼텐셜에서 수치 적분 (에너지 0 = 포물선) ───────── */
-let rp, tScale, t0, tMin, tCross, traj = [];
+/* ───────── 흑체 색 표: CIE 1931 등색 함수(Wyman–Sloan–Shirley 근사)로 플랑크 스펙트럼을 적분 ─────────
+   관측 스펙트럼 I_ν = g³ I_ν,방출(ν/g) = B_ν(ν, gT) 이므로 색과 밝기를 이 표 하나로 얻는다.  */
+const LUT_N = 2048, LT0 = Math.log(400), LT1 = Math.log(400000);
+function lobe(l, m, s1, s2) { const t = (l - m) / (l < m ? s1 : s2); return Math.exp(-0.5 * t * t); }
+const CMF = [];
+for (let l = 360; l <= 830; l += 1) CMF.push([l,
+  1.056 * lobe(l, 599.8, 37.9, 31.0) + 0.362 * lobe(l, 442.0, 16.0, 26.7) - 0.065 * lobe(l, 501.1, 20.4, 26.2),
+  0.821 * lobe(l, 568.8, 46.9, 40.5) + 0.286 * lobe(l, 530.9, 16.3, 31.1),
+  1.217 * lobe(l, 437.0, 11.8, 36.0) + 0.681 * lobe(l, 459.0, 26.0, 13.8)]);
+function bbXYZ(T) {
+  let X = 0, Y = 0, Z = 0;
+  for (const [l, x, y, z] of CMF) { const lm = l * 1e-9, B = 1 / (lm ** 5 * (Math.exp(0.014388 / (lm * T)) - 1)); X += B * x; Y += B * y; Z += B * z; }
+  return [X, Y, Z];
+}
+const NORM = bbXYZ(5800)[1];
+const lutData = new Float32Array(LUT_N * 4);
+for (let i = 0; i < LUT_N; i++) {
+  const T = Math.exp(LT0 + (LT1 - LT0) * i / (LUT_N - 1));
+  const [X, Y, Z] = bbXYZ(T).map((v) => v / NORM);
+  let r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, b = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+  const m = Math.min(r, g, b);
+  if (m < 0) { const k = Y / (Y - m); r = Y + (r - Y) * k; g = Y + (g - Y) * k; b = Y + (b - Y) * k; }   // 휘도를 지키며 색역 안으로
+  lutData.set([Math.max(r, 0), Math.max(g, 0), Math.max(b, 0), Y], i * 4);
+}
+const lumAt = (T) => bbXYZ(T)[1] / NORM;
+const lutTex = new THREE.DataTexture(lutData, LUT_N, 1, THREE.RGBAFormat, THREE.FloatType);
+lutTex.needsUpdate = true;
+
+/* ───────── 별의 내부 구조: 레인–엠덴 방정식 θ'' + (2/ξ)θ' + θⁿ = 0 ─────────
+   표 0행: 질량 좌표 q(0..1) → 반지름 r/R*, 그 자리의 밀도 ρ/ρ̄.  1행: r/R* → 안쪽 질량 m/m*.  */
+const PN = 1024;
+const polyData = new Float32Array(PN * 2 * 4);
+const polyTex = new THREE.DataTexture(polyData, PN, 2, THREE.RGBAFormat, THREE.FloatType);
+let polyInfo = {};
+function buildPolytrope(n) {
+  let xi = 1e-4, th = 1 - xi * xi / 6, dth = -xi / 3;
+  const XS = [0], TH = [1], MS = [0];
+  const f = (x, t, d) => [d, -Math.pow(Math.max(t, 0), n) - 2 * d / x];
+  const h = 2e-4;
+  while (th > 0) {
+    const k1 = f(xi, th, dth), k2 = f(xi + h / 2, th + h / 2 * k1[0], dth + h / 2 * k1[1]);
+    const k3 = f(xi + h / 2, th + h / 2 * k2[0], dth + h / 2 * k2[1]), k4 = f(xi + h, th + h * k3[0], dth + h * k3[1]);
+    const nth = th + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), ndth = dth + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    if (nth <= 0) { const s = th / (th - nth); xi += s * h; dth += s * (ndth - dth); th = 0; XS.push(xi); TH.push(0); MS.push(-xi * xi * dth); break; }
+    xi += h; th = nth; dth = ndth; XS.push(xi); TH.push(th); MS.push(-xi * xi * dth);
+  }
+  const xi1 = xi, mu1 = MS[MS.length - 1];
+  const rhoBarOverC = 3 * mu1 / xi1 ** 3;
+  let j = 0;
+  for (let i = 0; i < PN; i++) {                 // 0행: q → r, ρ/ρ̄
+    const qq = i / (PN - 1) * mu1;
+    while (j < MS.length - 2 && MS[j + 1] < qq) j++;
+    const w = (qq - MS[j]) / Math.max(MS[j + 1] - MS[j], 1e-30);
+    const x = (XS[j] + (XS[j + 1] - XS[j]) * w) / xi1, t = TH[j] + (TH[j + 1] - TH[j]) * w;
+    polyData.set([Math.min(x, 1), Math.pow(Math.max(t, 0), n) / rhoBarOverC, 0, 1], i * 4);
+  }
+  j = 0;
+  for (let i = 0; i < PN; i++) {                 // 1행: r → m
+    const xx = i / (PN - 1) * xi1;
+    while (j < XS.length - 2 && XS[j + 1] < xx) j++;
+    const w = (xx - XS[j]) / Math.max(XS[j + 1] - XS[j], 1e-30);
+    polyData.set([(MS[j] + (MS[j + 1] - MS[j]) * w) / mu1, 0, 0, 1], (PN + i) * 4);
+  }
+  polyTex.needsUpdate = true;
+  let r2 = 0; for (let i = 0; i < PN; i++) r2 += polyData[i * 4] ** 2; r2 /= PN;    // ⟨r²⟩/R*² (질량 가중)
+  polyInfo = { n, xi1, mu1, rhoCOverBar: 1 / rhoBarOverC, r2 };
+}
+buildPolytrope(P.poly);
+
+/* ───────── 별 중심의 궤도: 슈바르츠실트 측지선 (좌표 시간으로 적분, 에너지 ε = 1 = 포물선) ─────────
+   입자와 같은 식: d²x/dτ² = −GM x/r³ − 3GM h² x/(c² r⁵), dt/dτ = √((c² + ṙ²/f + v_t²)/(f c²)), f = 1 − r_s/r */
+let rp, t0, tCross, traj = [];
 const TRAJ_DT = 0.5;
-function accelPW(x, y) { const r = Math.hypot(x, y); const d = Math.max(r - RS, 0.05); const f = -MU / (r * d * d); return [f * x, f * y]; }
+function geo(x, y, vx, vy) {
+  const r = Math.hypot(x, y), f = 1 - 1 / r, vr = (vx * x + vy * y) / r, vt2 = vx * vx + vy * vy - vr * vr;
+  const ut = Math.sqrt((C2 + vr * vr / f + vt2) / (f * C2));
+  const hh = x * vy - y * vx, k = -MU / r ** 3 - 1.5 * hh * hh / r ** 5;
+  return [vx / ut, vy / ut, k * x / ut, k * y / ut, ut];
+}
 function setupOrbit() {
   rp = RT / P.beta;
-  tScale = Math.sqrt(2 * rp ** 3 / MU);
-  // 근점 r_p 에서 에너지 0 이 되는 각운동량
-  const L = rp * Math.sqrt(2 * MU / (rp - RS));
-  const v2 = 2 * MU / (R0 - RS), vt = L / R0, vr = -Math.sqrt(Math.max(0, v2 - vt * vt));
+  const L = Math.sqrt(C2) * rp / Math.sqrt(rp - 1);           // ε = 1 이고 근점이 r_p 인 각운동량 (dx/dτ 단위)
+  const vt = L / R0, vr = -Math.sqrt(C2 * (1 - (1 - 1 / R0) * (1 + L * L / (C2 * R0 * R0))));
   const ph = -2.25;
   let x = R0 * Math.cos(ph), y = R0 * Math.sin(ph);
   let vx = vr * Math.cos(ph) - vt * Math.sin(ph), vy = vr * Math.sin(ph) + vt * Math.cos(ph);
-  const h = 0.1; let tt = 0; traj = []; let minR = Infinity, iMin = 0, passed = false;
-  for (let step = 0; step < 60000; step++) {
+  const h = 0.1; let tt = 0; traj = []; let minR = Infinity, iMin = 0;
+  for (let step = 0; step < 80000; step++) {
     if (step % 5 === 0) {
-      const r = Math.hypot(x, y);
-      traj.push({ t: tt, x, y, vx, vy, r });
+      const r = Math.hypot(x, y), ut = geo(x, y, vx, vy)[4];
+      traj.push({ t: tt, x, y, vx, vy, r, ut });
       if (r < minR) { minR = r; iMin = traj.length - 1; }
-      if (r > minR + 1e-6 && tt - traj[iMin].t > 2000) { passed = true; break; }
+      if (r > minR + 1e-6 && tt - traj[iMin].t > 2500) break;
     }
-    // RK4
-    const k1 = accelPW(x, y);
-    const x2 = x + 0.5 * h * vx, y2 = y + 0.5 * h * vy, vx2 = vx + 0.5 * h * k1[0], vy2 = vy + 0.5 * h * k1[1];
-    const k2 = accelPW(x2, y2);
-    const x3 = x + 0.5 * h * vx2, y3 = y + 0.5 * h * vy2, vx3 = vx + 0.5 * h * k2[0], vy3 = vy + 0.5 * h * k2[1];
-    const k3 = accelPW(x3, y3);
-    const x4 = x + h * vx3, y4 = y + h * vy3, vx4 = vx + h * k3[0], vy4 = vy + h * k3[1];
-    const k4 = accelPW(x4, y4);
-    x += h * (vx + 2 * vx2 + 2 * vx3 + vx4) / 6; y += h * (vy + 2 * vy2 + 2 * vy3 + vy4) / 6;
-    vx += h * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]) / 6; vy += h * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]) / 6;
+    const k1 = geo(x, y, vx, vy);
+    const k2 = geo(x + 0.5 * h * k1[0], y + 0.5 * h * k1[1], vx + 0.5 * h * k1[2], vy + 0.5 * h * k1[3]);
+    const k3 = geo(x + 0.5 * h * k2[0], y + 0.5 * h * k2[1], vx + 0.5 * h * k2[2], vy + 0.5 * h * k2[3]);
+    const k4 = geo(x + h * k3[0], y + h * k3[1], vx + h * k3[2], vy + h * k3[3]);
+    x += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); y += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    vx += h / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]); vy += h / 6 * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]);
     tt += h;
   }
   const tPeri = traj[iMin].t;
   for (const s of traj) s.t -= tPeri;
   t0 = traj[0].t;
   const cross = traj.find((s) => s.r <= RT * 1.002);
-  tCross = cross ? cross.t : (P.beta >= 1 ? 0 : Infinity);
-  tMin = null; // 파괴 뒤 입자들의 최소 에너지로 측정한다
+  tCross = cross ? cross.t : Infinity;
 }
 function starState(t) {
   const f = (t - t0) / TRAJ_DT;
   const i = Math.max(0, Math.min(traj.length - 2, Math.floor(f)));
   const a = traj[i], b = traj[i + 1], w = Math.max(0, Math.min(1, f - i));
-  const x = a.x + (b.x - a.x) * w, y = a.y + (b.y - a.y) * w;
+  const L = (k) => a[k] + (b[k] - a[k]) * w;
+  const ut = L('ut');
   return {
-    r: Math.hypot(x, y),
-    pos: new THREE.Vector3(x, y, 0),
-    vel: new THREE.Vector3(a.vx + (b.vx - a.vx) * w, a.vy + (b.vy - a.vy) * w, 0),
+    r: Math.hypot(L('x'), L('y')),
+    pos: new THREE.Vector3(L('x'), L('y'), 0),
+    velP: new THREE.Vector3(L('vx'), L('vy'), 0),                 // dx/dτ
+    velC: new THREE.Vector3(L('vx') / ut, L('vy') / ut, 0),       // dx/dt
   };
 }
 
-/* ───────── GPU 입자 계산 (MRT 핑퐁) ───────── */
+/* ───────── GPU 공통 ───────── */
 const COMMON = /* glsl */`
   uvec3 pcg3d(uvec3 v){
     v = v * 1664525u + 1013904223u;
@@ -262,77 +347,148 @@ const COMMON = /* glsl */`
     uvec3 h = pcg3d(uvec3(uint(id.x), uint(id.y), uint(seed)));
     return vec3(h) / 4294967295.0;
   }
-  // 별 안에서 입자가 쉬는 자리 (중심에 더 몰리게)
-  vec3 restOffset(ivec2 id, float seed, float R){
+  const int PN = ${PN};
+  float polyRow0(float qq, int ch){
+    float x = clamp(qq, 0.0, 1.0) * float(PN - 1); int i = int(floor(x)); float f = x - float(i);
+    vec4 a = texelFetch(tPoly, ivec2(i, 0), 0), b = texelFetch(tPoly, ivec2(min(i + 1, PN - 1), 0), 0);
+    return ch == 0 ? mix(a.r, b.r, f) : mix(a.g, b.g, f);
+  }
+  float polyM(float x){                       // r/R* → m/m*
+    if (x >= 1.0) return 1.0;
+    float s = max(x, 0.0) * float(PN - 1); int i = int(floor(s)); float f = s - float(i);
+    return mix(texelFetch(tPoly, ivec2(i, 1), 0).r, texelFetch(tPoly, ivec2(min(i + 1, PN - 1), 1), 0).r, f);
+  }
+  // 입자의 질량 좌표 q 를 고르게 뽑으면 레인–엠덴 밀도대로 놓인다. xyz = 별 중심에서의 자리, w = q
+  vec4 restOf(ivec2 id, float seed, float R){
     vec3 h = hash3(id, seed);
-    float ct = 2.0*h.y - 1.0, st = sqrt(max(0.0, 1.0 - ct*ct)), ph = 6.2831853*h.z;
-    float r = R * pow(h.x, 0.6);
-    return r * vec3(st*cos(ph), st*sin(ph), ct);
+    float qq = 0.0005 + 0.999 * h.x;
+    float ct = 2.0 * h.y - 1.0, st = sqrt(max(0.0, 1.0 - ct * ct)), ph = 6.2831853 * h.z;
+    return vec4(R * polyRow0(qq, 0) * vec3(st * cos(ph), st * sin(ph), ct), qq);
+  }
+`;
+const BBLUT = /* glsl */`
+  const float LUTN = ${LUT_N}.0;
+  const float LT0 = ${LT0.toFixed(8)};
+  const float LT1 = ${LT1.toFixed(8)};
+  vec4 bbRaw(float T){                         // 선형 sRGB 와 휘도 Y (온도 5800 K 의 Y = 1)
+    float x = clamp((log(max(T, 1.0)) - LT0) / (LT1 - LT0), 0.0, 1.0) * (LUTN - 1.0);
+    int i = int(floor(x)); float f = x - float(i);
+    return mix(texelFetch(tLut, ivec2(i, 0), 0), texelFetch(tLut, ivec2(min(i + 1, ${LUT_N - 1}), 0), 0), f) * step(${Math.exp(LT0).toFixed(1)}, T);
+  }
+  // 움직이는 입자의 진동수 비 g = ν관측/ν방출 (카메라는 정지 관측자). 입자 속도 v = dx/dτ
+  float gShift(vec3 p, vec3 v, vec3 cam, float sfc){
+    float r = length(p); float f = max(1.0 - 1.0 / r, 1e-4); vec3 rh = p / r;
+    float vr = dot(v, rh); vec3 vt = v - vr * rh;
+    vec3 uloc = rh * (vr / sqrt(f)) + vt;                 // 정지 관측자가 재는 고유 속도
+    float gam = sqrt(1.0 + dot(uloc, uloc) / 2.0);
+    vec3 beta = uloc / (gam * 1.41421356);
+    vec3 nC = normalize(cam - p);
+    return sqrt(f) / sfc / (gam * (1.0 - dot(beta, nC)));
   }
 `;
 
+/* ───────── GPU 입자 계산 (MRT 핑퐁) ───────── */
+const HB = 256;           // 자체 중력: 별 중심에서의 거리 분포 칸 수
 const computeFrag = /* glsl */`
   precision highp float; precision highp int; precision highp sampler2D;
-  uniform sampler2D tPos, tVel;
-  uniform float dt, mu, rs, rt, rp, seed, starR, bindK, bindGamma, tauCirc, visc, absorbR, escapeR;
-  uniform vec3 starPos, starVel;
+  uniform sampler2D tPos, tVel, tPoly, tCum;
+  uniform float dt, rp, seed, starR, starM, invCount, hasHist, histR, sgOn, damp, tStar, absorbR, escapeR, tauCirc, visc, heatK;
+  uniform vec3 starPos, starVelC, starVelP;
   uniform int init;
   layout(location = 0) out vec4 oPos;
   layout(location = 1) out vec4 oVel;
   ${COMMON}
-  // 파친스키–비타 퍼텐셜: 일반상대론의 근점 세차와 안쪽 불안정 궤도를 흉내낸다
-  vec3 accel(vec3 p){ float r = length(p); float d = max(r - rs, 0.05); return -mu * p / (r * d * d); }
+  const float C2 = 2.0;
+  const int HB = ${HB};
+  // 슈바르츠실트 시간꼴 측지선 (고유 시간 τ, 궤도면 안의 데카르트 표현은 정확하다): ẍ = −x/r³ − (3/c²) h² x / r⁵
+  vec3 aGR(vec3 p, vec3 v){ float r = length(p); vec3 hv = cross(p, v); float r3 = r * r * r; return -p / r3 - 1.5 * dot(hv, hv) * p / (r3 * r * r); }
+  float utOf(vec3 p, vec3 v){ float r = length(p); float f = max(1.0 - 1.0 / r, 1e-4); float vr = dot(v, p) / r; float vt2 = max(dot(v, v) - vr * vr, 0.0); return sqrt((C2 + vr * vr / f + vt2) / (f * C2)); }
+  // 별 중심에서 rr 안쪽에 있는 질량의 몫 (입자 분포에서 센 값 = 실제로 남아 있는 별)
+  float mEnc(float rr){
+    if (hasHist > 0.5) {
+      float x = clamp(rr / histR, 0.0, 1.0) * float(HB);
+      int i = int(floor(x)); float f = x - float(i);
+      float a = i <= 0 ? 0.0 : texelFetch(tCum, ivec2(min(i - 1, HB - 1), 0), 0).r;
+      float b = texelFetch(tCum, ivec2(min(i, HB - 1), 0), 0).r;
+      return mix(a, b, f) * invCount;
+    }
+    return polyM(rr / starR) * sgOn;
+  }
+  // 별의 자체 중력(단극) + 단열 압력(γ = 5/3, 질량 껍질이 제자리 r0 에서 균형)
+  vec3 aInt(vec3 p, vec3 c, float qq, float r0, float state){
+    vec3 d = p - c; float rr = length(d);
+    if (rr > 5.0 * starR) return vec3(0.0);
+    float e2 = 0.0009 * starR * starR;
+    vec3 a = -starM * mEnc(rr) * d / pow(rr * rr + e2, 1.5);
+    if (state < 0.25 && r0 > 1e-4) {
+      float g0 = starM * qq / (r0 * r0);
+      a += g0 * pow(r0 / max(rr, 0.35 * r0), 3.0) * d / max(rr, 1e-5);
+    }
+    return a;
+  }
   void main(){
     ivec2 id = ivec2(gl_FragCoord.xy);
-    vec3 o = restOffset(id, seed, starR);
-    float Tstar = 1.0 + 0.35 * (1.0 - dot(o, o) / (starR * starR));
-    if (init == 1) { oPos = vec4(starPos + o, 0.0); oVel = vec4(starVel, Tstar); return; }
+    vec4 rest = restOf(id, seed, starR);
+    float qq = rest.w, r0 = length(rest.xyz);
+    if (init == 1) { oPos = vec4(starPos + rest.xyz, 0.0); oVel = vec4(starVelP, tStar); return; }
     vec4 Pp = texelFetch(tPos, id, 0); vec4 Vv = texelFetch(tVel, id, 0);
     vec3 p = Pp.xyz, v = Vv.xyz; float state = Pp.w, T = Vv.w;
     if (state < -0.5) { oPos = Pp; oVel = Vv; return; }
     float r = length(p);
-    int n = int(clamp(ceil(dt / (0.02 * pow(max(r, 1.5) / 3.0, 1.5))), 1.0, 100.0));
+    float sub = 0.02 * pow(max(r, 1.5) / 3.0, 1.5);
+    if (state < 0.25) sub = min(sub, 1.2);
+    int n = int(clamp(ceil(dt / sub), 1.0, 120.0));
     float h = dt / float(n);
-    vec3 rest = starPos + o;
-    float heat = 0.0;
     vec3 jit = hash3(id, seed + 7.0);
     float tauC = tauCirc * (0.6 + 0.8 * jit.x);
-    for (int i = 0; i < 100; i++) {
+    float heat = 0.0, ts = 0.0;
+    for (int i = 0; i < 120; i++) {
       if (i >= n) break;
-      vec3 a = accel(p);
-      if (bindK > 0.0) a += -bindK * (p - rest) - bindGamma * (v - starVel);
+      float dtau = h / utOf(p, v);
+      vec3 c = starPos + starVelC * ts;
+      vec3 a = aGR(p, v) + aInt(p, c, qq, r0, state);
+      if (state < 0.25 && damp > 0.0) a -= damp * (v - starVelP);
       if (state > 1.5) {
-        // 되돌아온 물질: 충격으로 지름 방향 운동을 잃고(각운동량 보존) 원 궤도로, 점성으로 천천히 안쪽으로
+        // 되돌아온 흐름이 근점에서 부딪혀(충격) 지름 방향 운동과 수직 운동을 잃고(각운동량 보존) 원 궤도로, 점성으로 천천히 안쪽으로
         float rr = length(p); vec3 rh = p / rr; float vr = dot(v, rh);
-        float f = exp(-h / tauC);
-        v -= rh * vr * (1.0 - f);
-        v.z *= f;
+        float fd = exp(-h / tauC);
+        v -= rh * vr * (1.0 - fd);
+        v.z *= fd;
         vec3 vt = v - rh * dot(v, rh);
         v -= vt * (visc * h);
-        heat += vr * vr * (1.0 - f * f);
+        heat += vr * vr * (1.0 - fd * fd);
       }
-      v += 0.5 * h * a;
-      p += h * v;
-      if (dot(p, p) < absorbR * absorbR) { state = -1.0; break; }   // 지평선 근처는 부분 걸음 안에서 바로 흡수 (튕겨 나가는 수치 오류 방지)
-      a = accel(p);
-      if (bindK > 0.0) a += -bindK * (p - rest) - bindGamma * (v - starVel);
-      v += 0.5 * h * a;
+      v += 0.5 * dtau * a;
+      p += dtau * v;
+      ts += h;
+      if (dot(p, p) < absorbR * absorbR) { state = -1.0; break; }
+      c = starPos + starVelC * ts;
+      a = aGR(p, v) + aInt(p, c, qq, r0, state);
+      if (state < 0.25 && damp > 0.0) a -= damp * (v - starVelP);
+      v += 0.5 * dtau * a;
     }
-    r = length(p);
-    float E = 0.5 * dot(v, v) - mu / max(r - rs, 0.05);
-    float vr = dot(v, p) / r;
-    if (bindK <= 0.0) {
-      if (state < 0.5 && vr > 0.0) state = 1.0;                                 // 근점을 지나 멀어진다
-      if (state > 0.5 && state < 1.1 && vr < 0.0 && E < 0.0) state = 1.25;       // 원일점을 돌아 되돌아온다
-      if (state > 1.1 && state < 1.5 && vr > 0.0 && r < 3.0 * rp) state = 2.0;   // 두 번째 근점을 지남 → 충격 → 원반
+    if (state > -0.5) {
+      r = length(p);
+      float eps = (1.0 - 1.0 / r) * utOf(p, v);               // 단위 질량 에너지 E/(mc²): 1 보다 작으면 묶임
+      float vr = dot(v, p) / r;
+      float rrel = length(p - (starPos + starVelC * dt));
+      if (state < 0.25) {                                                                    // 별에서 떨어져 나감: 별에 대한 에너지가 양수이거나 아주 멀어짐
+        vec3 dv = v - starVelP;
+        float eRel = 0.5 * dot(dv, dv) - starM * mEnc(rrel) / max(rrel, 1e-3);
+        if ((rrel > 1.3 * starR && eRel > 0.0) || rrel > 2.2 * starR) state = 0.5;
+      }
+      if (state > 0.25 && state < 0.75 && vr > 0.0) state = 1.0;                            // 근점을 지나 멀어진다
+      if (state > 0.75 && state < 1.1 && vr < 0.0 && eps < 1.0) state = 1.25;               // 원일점을 돌아 되돌아온다
+      if (state > 1.1 && state < 1.5 && vr > 0.0 && r < 3.0 * rp) state = 2.0;              // 두 번째 근점 → 충격 → 원반
+      // 온도 (K): 별 표면 / 근점에서 눌려 달궈졌다가 멀어지며 단열 냉각되는 흐름 / 원반은 충격 가열
+      float Tt, tau;
+      if (state < 0.25) { Tt = tStar; tau = 60.0; }
+      else if (state > 1.5) { Tt = 9000.0 * pow(6.0 / max(r, 3.0), 0.75); tau = 80.0; }
+      else { Tt = clamp(1.25 * tStar * pow(rp / max(r, 0.5 * rp), 0.75), 1800.0, 20000.0); tau = Tt > T ? 20.0 : 150.0; }
+      T += (Tt - T) * (1.0 - exp(-dt / tau)) + heatK * heat;
+      T = clamp(T, 1200.0, 80000.0);
+      if (r > escapeR && eps > 1.0) state = -2.0;
     }
-    // 온도: 별 안에서는 유지, 흐름은 근점 근처에서 달궈졌다가 식고, 원반은 안쪽일수록 뜨겁다
-    float Tt = bindK > 0.0 ? Tstar : (state > 1.5 ? clamp(2.6 * pow(6.0 / r, 0.75), 0.7, 3.0) : mix(0.4, 2.2, smoothstep(2.6 * rp, 0.7 * rp, r)));
-    float tauT = bindK > 0.0 ? 50.0 : (state > 1.5 ? 80.0 : (Tt > T ? 40.0 : 90.0));
-    T += (Tt - T) * (1.0 - exp(-dt / tauT)) + 3.0 * heat;
-    T = clamp(T, 0.25, 3.2);
-    if (r < absorbR) state = -1.0;
-    else if (r > escapeR && E > 0.0) state = -2.0;
     oPos = vec4(p, state); oVel = vec4(v, T);
   }
 `;
@@ -345,29 +501,73 @@ function makeRT(n) {
     depthBuffer: false, stencilBuffer: false, generateMipmaps: false,
   });
 }
+/* 자체 중력용 거리 분포: 입자마다 자기 칸에 1을 더하고(가산), 누적합으로 m(<r) 을 만든다 */
+const HIST_R = 4 * RSTAR;
+const histRT = new THREE.WebGLRenderTarget(HB, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
+const cumRT = new THREE.WebGLRenderTarget(HB, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
+const histMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { tPos: { value: null }, starPos: { value: new THREE.Vector3() }, histR: { value: HIST_R } },
+  vertexShader: /* glsl */`
+    precision highp float; precision highp sampler2D;
+    uniform sampler2D tPos; uniform vec3 starPos; uniform float histR;
+    void main(){
+      vec4 Pp = texelFetch(tPos, ivec2(position.xy), 0);
+      float rr = length(Pp.xyz - starPos);
+      if (Pp.w < -0.5 || rr >= histR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+      float b = floor(rr / histR * ${HB}.0);
+      gl_Position = vec4((b + 0.5) / ${HB}.0 * 2.0 - 1.0, 0.0, 0.0, 1.0); gl_PointSize = 1.0;
+    }`,
+  fragmentShader: `precision highp float; out vec4 fragColor; void main(){ fragColor = vec4(1.0, 0.0, 0.0, 1.0); }`,
+  blending: THREE.AdditiveBlending, transparent: true, depthTest: false, depthWrite: false,
+});
+const histScene = new THREE.Scene(); let histPoints = null;
+const cumMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { tHist: { value: histRT.texture } },
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: /* glsl */`
+    precision highp float; precision highp sampler2D; uniform sampler2D tHist; out vec4 fragColor;
+    void main(){
+      int k = int(gl_FragCoord.x); float s = 0.0;
+      for (int j = 0; j < ${HB}; j++) { if (j > k) break; s += texelFetch(tHist, ivec2(j, 0), 0).r; }
+      fragColor = vec4(s, 0.0, 0.0, 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const triGeo = new THREE.BufferGeometry();
+triGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+const cumScene = new THREE.Scene(); { const m = new THREE.Mesh(triGeo, cumMat); m.frustumCulled = false; cumScene.add(m); }
+const computeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
 const computeMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
   uniforms: {
-    tPos: { value: null }, tVel: { value: null },
-    dt: { value: 0 }, mu: { value: MU }, rs: { value: RS }, rt: { value: RT }, rp: { value: RT },
-    seed: { value: 1 }, starR: { value: RSTAR }, bindK: { value: 0 }, bindGamma: { value: 0 },
-    tauCirc: { value: 30 }, visc: { value: 1.5e-4 }, absorbR: { value: 1.6 }, escapeR: { value: 1500 },
-    starPos: { value: new THREE.Vector3() }, starVel: { value: new THREE.Vector3() }, init: { value: 1 },
+    tPos: { value: null }, tVel: { value: null }, tPoly: { value: polyTex }, tCum: { value: cumRT.texture },
+    dt: { value: 0 }, rp: { value: RT }, seed: { value: 1 }, starR: { value: RSTAR }, starM: { value: MSTAR },
+    invCount: { value: 1 }, hasHist: { value: canFloatBlend ? 1 : 0 }, histR: { value: HIST_R }, sgOn: { value: 1 }, damp: { value: 0 },
+    tStar: { value: P.tStar }, absorbR: { value: 1.25 }, escapeR: { value: 1500 }, tauCirc: { value: 30 }, visc: { value: 1.5e-4 }, heatK: { value: 6e4 },
+    starPos: { value: new THREE.Vector3() }, starVelC: { value: new THREE.Vector3() }, starVelP: { value: new THREE.Vector3() }, init: { value: 1 },
   },
   vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: computeFrag,
   depthTest: false, depthWrite: false,
 });
 const computeScene = new THREE.Scene();
-const triGeo = new THREE.BufferGeometry();
-triGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-const computeMesh = new THREE.Mesh(triGeo, computeMat);
-computeMesh.frustumCulled = false;
-computeScene.add(computeMesh);
-const computeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+{ const m = new THREE.Mesh(triGeo, computeMat); m.frustumCulled = false; computeScene.add(m); }
 
+function selfGravityPass() {
+  if (!canFloatBlend || !histPoints) return;
+  histMat.uniforms.tPos.value = rts[cur].textures[0];
+  histMat.uniforms.starPos.value.copy(computeMat.uniforms.starPos.value);
+  renderer.setRenderTarget(histRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+  renderer.render(histScene, computeCam);
+  renderer.setRenderTarget(cumRT); renderer.render(cumScene, computeCam);
+  renderer.setRenderTarget(null);
+}
 function computeStep(dt, initPass) {
   const u = computeMat.uniforms;
+  if (!initPass) selfGravityPass();
   u.dt.value = dt; u.init.value = initPass ? 1 : 0;
   u.tPos.value = rts[cur].textures[0]; u.tVel.value = rts[cur].textures[1];
   const nxt = 1 - cur;
@@ -377,147 +577,261 @@ function computeStep(dt, initPass) {
   cur = nxt;
 }
 
-/* ───────── 흐름 입자 그리기 (원반은 아래 광선 추적이 맡는다) ───────── */
-const BB = /* glsl */`
-  vec3 bb(float T){
-    vec3 c = mix(vec3(0.40, 0.03, 0.0), vec3(1.0, 0.28, 0.06), smoothstep(0.25, 0.7, T));
-    c = mix(c, vec3(1.0, 0.78, 0.38), smoothstep(0.7, 1.1, T));
-    c = mix(c, vec3(1.0, 0.96, 0.88), smoothstep(1.1, 1.7, T));
-    c = mix(c, vec3(0.72, 0.82, 1.0), smoothstep(1.7, 2.9, T));
-    return c;
-  }
-`;
+/* ───────── 입자 그리기 ───────── */
 const R_NEAR = 8;   // 이 안쪽의 흐름 입자는 원반 지도로 넘겨 함께 광선 추적한다
 const LENS_SHIFT = /* glsl */`
   // 블랙홀 뒤쪽 입자는 약한 장 렌즈 공식(θ² − βθ = θ_E²)으로 겉보기 위치를 바깥으로 민다
   vec4 lensShift(vec4 clip, float dist){
     if (lensOn > 0.5 && dist > dL + 0.5 && clip.w > 0.0) {
       vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * res;
-      vec2 dv = px - bhPx; float beta = length(dv); vec2 dir = beta > 1e-3 ? dv / beta : vec2(1.0, 0.0);
+      vec2 dv = px - bhPx; float bb = length(dv); vec2 dir = bb > 1e-3 ? dv / bb : vec2(1.0, 0.0);
       float thE2 = 2.0 * (dist - dL) / (dL * dist) * fPx * fPx;
-      float th = 0.5 * (beta + sqrt(beta * beta + 4.0 * thE2));
+      float th = 0.5 * (bb + sqrt(bb * bb + 4.0 * thE2));
       clip.xy = ((bhPx + dir * th) / res * 2.0 - 1.0) * clip.w;
     }
     return clip;
   }
 `;
-// 별(그리고 갓 찢긴 흐름): 입자마다 작은 불투명 원판 — 림 다크닝이 있는 표면처럼 보인다
+const VIEW_U = () => ({ fPx: { value: 1000 }, dL: { value: 100 }, lensOn: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, bhPx: { value: new THREE.Vector2() }, sfc: { value: 1 }, expo: { value: 1 }, dop: { value: 1 } });
+// 별: 입자마다 작은 불투명 원판 — 광구의 주연 감광(에딩턴 0.4 + 0.6μ), 쌀알 무늬, 입자마다 도플러·중력 편이
 const starMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
-  uniforms: {
-    tPos: { value: null }, tVel: { value: null }, seed: { value: 1 }, starR: { value: RSTAR },
-    wOp: { value: 1 }, wRest: { value: 1 }, sizeWorld: { value: 0.8 }, fPx: { value: 1000 }, dL: { value: 100 }, lensOn: { value: 0 },
-    res: { value: new THREE.Vector2(1, 1) }, bhPx: { value: new THREE.Vector2() }, rNear: { value: R_NEAR },
-  },
+  uniforms: { tPos: { value: null }, tVel: { value: null }, tPoly: { value: polyTex }, tLut: { value: lutTex }, seed: { value: 1 }, starR: { value: RSTAR }, count: { value: 1 }, starC: { value: new THREE.Vector3() },
+    eC: { value: new THREE.Vector3() }, eInv: { value: new THREE.Matrix3() }, eW: { value: 0 }, ...VIEW_U() },
   vertexShader: /* glsl */`
     precision highp float; precision highp sampler2D;
-    uniform sampler2D tPos, tVel; uniform float seed, starR, wOp, wRest, sizeWorld, fPx, dL, lensOn, rNear; uniform vec2 res, bhPx;
+    uniform sampler2D tPos, tVel, tPoly, tLut; uniform float seed, starR, count, fPx, dL, lensOn, sfc, expo, dop, eW; uniform vec2 res, bhPx; uniform vec3 starC, eC; uniform mat3 eInv;
     out vec3 vCol;
     ${COMMON}
-    ${BB}
+    ${BBLUT}
     ${LENS_SHIFT}
     void main(){
       ivec2 id = ivec2(position.xy);
       vec4 Pp = texelFetch(tPos, id, 0); vec4 Vv = texelFetch(tVel, id, 0);
-      float st = Pp.w, T = Vv.w; float r = length(Pp.xyz);
-      float share = st > 1.5 ? 0.0 : smoothstep(rNear * 0.75, rNear, r);
-      // 흐름이 성겨지면 원판을 어둡게 하지 않고 무작위로 솎아 낸다 (나머지는 가산 빛이 맡는다)
-      float keep = hash3(id, seed + 5.0).y;
-      if (st < -0.5 || share < 0.5 || keep > sqrt(wOp)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vCol = vec3(0.0); return; }
-      vec3 o = restOffset(id, seed, starR);
-      vec3 n = normalize(o + 1e-4);
-      vec3 vdir = normalize(cameraPosition - Pp.xyz);
-      float mu = max(dot(n, vdir), 0.0);
-      float limb = mix(0.8, 0.18 + 0.82 * pow(mu, 0.75), wRest);                  // 가장자리가 어두운 별 표면 (찢긴 뒤에는 방향이 뒤섞이므로 평평하게)
-      float gran = 0.82 + 0.36 * hash3(id, seed + 3.0).x;                       // 쌀알 무늬
-      float core = 1.0 - dot(o, o) / (starR * starR);
-      vCol = bb(T * (0.9 + 0.25 * core)) * limb * gran * (0.75 + 0.5 * core * (1.0 - wRest));
+      if (Pp.w < -0.5 || Pp.w > 0.25 || eW < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vCol = vec3(0.0); return; }
+      // 광구 타원체 안쪽 입자는 광구가 대신 그린다 (밖으로 삐져나온 물질만 입자로)
+      if (length(eInv * (Pp.xyz - eC)) < 0.985) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vCol = vec3(0.0); return; }
+      vec4 rest = restOf(id, seed, starR);
+      float rho = max(polyRow0(rest.w, 1), 1e-5);
+      float spacing = min(starR * pow(4.18879 / (count * rho), 1.0 / 3.0), 0.22 * starR);   // 그 깊이의 입자 간격
+      vec3 nrm = normalize(Pp.xyz - starC + 1e-5);
+      vec3 toC = normalize(cameraPosition - Pp.xyz);
+      float mu = max(dot(nrm, toC), 0.0);
+      float limb = 0.4 + 0.6 * mu;
+      vec3 hh = hash3(id, seed + 3.0);
+      float Tg = Vv.w * (1.0 + 0.045 * (hh.x + hh.y - 1.0));                 // 쌀알 무늬 (온도 ±4%)
+      float g = pow(gShift(Pp.xyz, Vv.xyz, cameraPosition, sfc), dop);
+      vCol = bbRaw(g * Tg).rgb * limb * expo;
       vec4 mv = modelViewMatrix * vec4(Pp.xyz, 1.0);
       float dist = max(-mv.z, 0.1);
-      float sz = sizeWorld * (0.25 + 0.75 * wOp);                                // 녹아 없어지듯 작아진다
-      gl_PointSize = clamp(sz * fPx / dist, 1.0, 64.0);
+      gl_PointSize = clamp(1.7 * spacing * fPx / dist, 1.0, 72.0);
+      gl_Position = lensShift(projectionMatrix * mv, dist);
+    }`,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in vec3 vCol; out vec4 fragColor;
+    void main(){ vec2 qd = gl_PointCoord - 0.5; if (dot(qd, qd) > 0.25) discard; fragColor = vec4(vCol, 1.0); }`,
+  blending: THREE.NoBlending, transparent: false, depthWrite: true, depthTest: true,
+});
+// 떨어져 나간 흐름: 가산 빛. 색 = B_ν(gT)
+const pointsMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { tPos: { value: null }, tVel: { value: null }, tLut: { value: lutTex }, gain: { value: 0.01 }, dpr: { value: DPR }, rNear: { value: R_NEAR }, eW: { value: 1 },
+    eC: { value: new THREE.Vector3() }, eInv: { value: new THREE.Matrix3() }, ...VIEW_U() },
+  vertexShader: /* glsl */`
+    precision highp float; precision highp sampler2D;
+    uniform sampler2D tPos, tVel, tLut; uniform float gain, dpr, fPx, dL, lensOn, rNear, sfc, expo, dop, eW; uniform vec3 eC; uniform mat3 eInv;
+    uniform vec2 res, bhPx;
+    out vec3 vCol;
+    ${BBLUT}
+    ${LENS_SHIFT}
+    void main(){
+      ivec2 id = ivec2(position.xy);
+      vec4 Pp = texelFetch(tPos, id, 0); vec4 Vv = texelFetch(tVel, id, 0);
+      float st = Pp.w; float r = length(Pp.xyz);
+      float share = st > 1.5 ? 0.0 : smoothstep(rNear * 0.75, rNear, r);   // 블랙홀 가까이는 원반 지도가 맡는다
+      // 별에 남은 입자: 광구 안쪽은 광구가 그리고, 광구 밖으로 삐져나온 물질과 광구가 사라진 뒤의 잔해는 기체 빛으로
+      bool inside = length(eInv * (Pp.xyz - eC)) < 0.985;
+      float wStar = st < 0.25 ? (inside ? 1.0 - smoothstep(0.3, 0.7, eW) : 0.7) : 1.0;
+      share *= wStar;
+      if (st < -0.5 || share < 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vCol = vec3(0.0); return; }
+      vec4 mv = modelViewMatrix * vec4(Pp.xyz, 1.0);
+      float dist = max(-mv.z, 0.1);
+      float g = pow(gShift(Pp.xyz, Vv.xyz, cameraPosition, sfc), dop);
+      gl_PointSize = clamp(1.6 * dpr * 420.0 / dist, 1.0, 26.0 * dpr);
+      vCol = bbRaw(g * Vv.w).rgb * expo * gain * share;
       gl_Position = lensShift(projectionMatrix * mv, dist);
     }`,
   fragmentShader: /* glsl */`
     precision highp float;
     in vec3 vCol; out vec4 fragColor;
     void main(){
-      vec2 qd = gl_PointCoord - 0.5; if (dot(qd, qd) > 0.25) discard;
-      fragColor = vec4(vCol, 1.0);
-    }`,
-  blending: THREE.NoBlending, transparent: false, depthWrite: true, depthTest: true,
-});
-const pointsMat = new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3,
-  uniforms: {
-    tPos: { value: null }, tVel: { value: null },
-    gain: { value: 0.01 }, dpr: { value: DPR }, sizeBase: { value: 1.7 }, disrupted: { value: 0 }, spread: { value: 0 }, wAdd: { value: 0 },
-    res: { value: new THREE.Vector2(1, 1) }, bhPx: { value: new THREE.Vector2() }, fPx: { value: 1000 }, dL: { value: 100 }, lensOn: { value: 0 },
-    rNear: { value: R_NEAR },
-  },
-  vertexShader: /* glsl */`
-    precision highp float; precision highp sampler2D;
-    uniform sampler2D tPos, tVel; uniform float gain, dpr, sizeBase, disrupted, spread, fPx, dL, lensOn, rNear, wAdd;
-    uniform vec2 res, bhPx;
-    out vec3 vCol; out float vA;
-    ${BB}
-    ${LENS_SHIFT}
-    void main(){
-      ivec2 id = ivec2(position.xy);
-      vec4 Pp = texelFetch(tPos, id, 0); vec4 Vv = texelFetch(tVel, id, 0);
-      float st = Pp.w, T = Vv.w; float r = length(Pp.xyz);
-      float share = st > 1.5 ? 0.0 : smoothstep(rNear * 0.75, rNear, r);   // 원반 지도에 넘긴 몫
-      if (st < -0.5 || share < 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; vCol = vec3(0.0); return; }
-      vec4 mv = modelViewMatrix * vec4(Pp.xyz, 1.0);
-      float dist = max(-mv.z, 0.1);
-      gl_PointSize = clamp(sizeBase * dpr * 420.0 / dist, 1.0, 28.0 * dpr);
-      vCol = bb(T);
-      // 흐름이 길게 퍼질수록 노출을 올려 준다 (별일 때 1, 퍼진 흐름 30)
-      float g = disrupted > 0.5 ? mix(12.0, 30.0, spread) : 1.0;
-      vA = gain * g * pow(max(T, 0.5), 1.3) * share * wAdd;
-      if (vA < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
-      gl_Position = lensShift(projectionMatrix * mv, dist);
-    }`,
-  fragmentShader: /* glsl */`
-    precision highp float;
-    in vec3 vCol; in float vA; out vec4 fragColor;
-    void main(){
       vec2 qd = gl_PointCoord - 0.5; float d2 = dot(qd, qd);
       if (d2 > 0.25) discard;
-      float w = smoothstep(0.25, 0.0, d2);
-      fragColor = vec4(vCol * vA * w, 1.0);
+      fragColor = vec4(vCol * smoothstep(0.25, 0.0, d2), 1.0);
     }`,
   blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true,
 });
 let points = null, starPoints = null;
+/* ───────── 별의 광구: 남은 입자의 2차 모멘트로 맞춘 타원체 (아핀 별 모형) ─────────
+   공분산 C = ⟨d dᵀ⟩ 의 고유값으로 세 반지름을 정한다 (구일 때 ⟨r²⟩ = k R*², k 는 레인–엠덴에서).
+   주연 감광 · 쌀알 무늬 · 중력 감광(폰 차이펠, T ∝ g_eff^{1/4}) · 화소마다 도플러와 중력 편이.  */
+const momRT = new THREE.WebGLRenderTarget(3, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
+const momMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { tPos: { value: null }, starC: { value: new THREE.Vector3() } },
+  vertexShader: /* glsl */`
+    precision highp float; precision highp sampler2D;
+    uniform sampler2D tPos; uniform vec3 starC; in float inst; out vec4 vVal;
+    void main(){
+      vec4 Pp = texelFetch(tPos, ivec2(position.xy), 0);
+      if (Pp.w < -0.5 || Pp.w > 0.25) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vVal = vec4(0.0); return; }
+      vec3 d = Pp.xyz - starC;
+      int k = int(inst + 0.5);
+      vVal = k == 0 ? vec4(d, 1.0) : (k == 1 ? vec4(d * d, 0.0) : vec4(d.x * d.y, d.x * d.z, d.y * d.z, 0.0));
+      gl_Position = vec4((float(k) + 0.5) / 3.0 * 2.0 - 1.0, 0.0, 0.0, 1.0); gl_PointSize = 1.0;
+    }`,
+  fragmentShader: `precision highp float; in vec4 vVal; out vec4 fragColor; void main(){ fragColor = vVal; }`,
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,   // 알파를 곱하지 않는 순수 합
+  transparent: true, depthTest: false, depthWrite: false,
+});
+const momScene = new THREE.Scene(); let momPoints = null;
+const momBuf = new Float32Array(12);
+function jacobiEigen(A) {                 // 3×3 대칭 행렬 → 고유값, 고유벡터(열)
+  const a = A.map((r) => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let sweep = 0; sweep < 30; sweep++) {
+    let off = 0; for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) off += a[i][j] ** 2;
+    if (off < 1e-14) break;
+    for (let p = 0; p < 3; p++) for (let qq = p + 1; qq < 3; qq++) {
+      if (Math.abs(a[p][qq]) < 1e-14) continue;
+      const th = 0.5 * Math.atan2(2 * a[p][qq], a[qq][qq] - a[p][p]), c = Math.cos(th), s = Math.sin(th);
+      for (let k = 0; k < 3; k++) { const akp = a[k][p], akq = a[k][qq]; a[k][p] = c * akp - s * akq; a[k][qq] = s * akp + c * akq; }
+      for (let k = 0; k < 3; k++) { const apk = a[p][k], aqk = a[qq][k]; a[p][k] = c * apk - s * aqk; a[qq][k] = s * apk + c * aqk; }
+      for (let k = 0; k < 3; k++) { const vkp = V[k][p], vkq = V[k][qq]; V[k][p] = c * vkp - s * vkq; V[k][qq] = s * vkp + c * vkq; }
+    }
+  }
+  return { val: [a[0][0], a[1][1], a[2][2]], vec: V };
+}
+const ellip = { w: 1, center: new THREE.Vector3(), axes: [RSTAR, RSTAR, RSTAR], rot: new THREE.Matrix4(), invM: new THREE.Matrix3(), rMean: RSTAR, coreN: 1 };
+function measureStar() {
+  if (!canFloatBlend || !momPoints) { ellip.w = disrupted ? 0 : 1; ellip.center.copy(computeMat.uniforms.starPos.value); return; }
+  const sc = computeMat.uniforms.starPos.value;
+  momMat.uniforms.tPos.value = rts[cur].textures[0]; momMat.uniforms.starC.value.copy(sc);
+  renderer.setRenderTarget(momRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+  renderer.render(momScene, computeCam);
+  renderer.readRenderTargetPixels(momRT, 0, 0, 3, 1, momBuf);
+  renderer.setRenderTarget(null);
+  const n = momBuf[3]; ellip.coreN = n / count;
+  if (n < 50) { ellip.w = 0; return; }
+  const m = [momBuf[0] / n, momBuf[1] / n, momBuf[2] / n];
+  const C = [[momBuf[4] / n - m[0] * m[0], momBuf[8] / n - m[0] * m[1], momBuf[9] / n - m[0] * m[2]],
+             [0, momBuf[5] / n - m[1] * m[1], momBuf[10] / n - m[1] * m[2]],
+             [0, 0, momBuf[6] / n - m[2] * m[2]]];
+  C[1][0] = C[0][1]; C[2][0] = C[0][2]; C[2][1] = C[1][2];
+  const { val, vec } = jacobiEigen(C);
+  const k3 = polyInfo.r2 / 3;                                  // 구일 때 한 축 방향 분산 / R*²
+  ellip.axes = val.map((l) => Math.sqrt(Math.max(l, 1e-6) / k3));
+  ellip.center.set(sc.x + m[0], sc.y + m[1], sc.z + m[2]);
+  ellip.rot.set(vec[0][0], vec[0][1], vec[0][2], 0, vec[1][0], vec[1][1], vec[1][2], 0, vec[2][0], vec[2][1], vec[2][2], 0, 0, 0, 0, 1);
+  ellip.rMean = Math.cbrt(ellip.axes[0] * ellip.axes[1] * ellip.axes[2]);
+  const aMax = Math.max(...ellip.axes);
+  // 광구는 별이 아직 조밀할 때만: 가장 긴 반지름이 1.9R* 를 넘으면 엷어지기 시작해 2.9R* 에서 사라진다
+  ellip.w = (1 - THREE.MathUtils.smoothstep(aMax, 1.9 * RSTAR, 2.9 * RSTAR)) * THREE.MathUtils.smoothstep(ellip.coreN, 0.02, 0.08);
+  // 타원체 안쪽 판정용: d ↦ R S⁻¹ Rᵀ d
+  const S = new THREE.Matrix4().makeScale(1 / ellip.axes[0], 1 / ellip.axes[1], 1 / ellip.axes[2]);
+  const M4 = ellip.rot.clone().multiply(S).multiply(ellip.rot.clone().transpose());
+  ellip.invM.setFromMatrix4(M4);
+}
+const photoMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { tLut: { value: lutTex }, nMat: { value: new THREE.Matrix3() }, center: { value: new THREE.Vector3() }, velP: { value: new THREE.Vector3() },
+    tEff: { value: 5800 }, rMean: { value: RSTAR }, wVis: { value: 1 }, time: { value: 0 }, ...VIEW_U() },
+  vertexShader: /* glsl */`
+    precision highp float;
+    uniform float fPx, dL, lensOn; uniform vec2 res, bhPx; uniform mat3 nMat;
+    out vec3 vW; out vec3 vN; out vec3 vL;
+    ${LENS_SHIFT}
+    void main(){
+      vec4 w = modelMatrix * vec4(position, 1.0);
+      vW = w.xyz; vN = normalize(nMat * normal); vL = position;
+      vec4 mv = viewMatrix * w;
+      gl_Position = lensShift(projectionMatrix * mv, max(-mv.z, 0.1));
+    }`,
+  fragmentShader: /* glsl */`
+    precision highp float; precision highp sampler2D;
+    uniform sampler2D tLut; uniform vec3 center, velP; uniform float tEff, rMean, wVis, time, sfc, expo, dop;
+    in vec3 vW; in vec3 vN; in vec3 vL; out vec4 fragColor;
+    ${BBLUT}
+    vec3 h33(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+    // 쌀알 무늬: 3차원 보로노이 셀 (밝은 셀 가운데, 어두운 경계 띠)
+    vec2 cells(vec3 p){
+      vec3 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+      for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec3 g = vec3(x, y, z); vec3 o = h33(i + g); o = 0.5 + 0.45 * sin(time * 0.02 + 6.2831 * o);
+        float d = length(g + o - f);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+      }
+      return vec2(d1, d2);
+    }
+    float dith(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+    void main(){
+      vec3 n = normalize(vN);
+      vec3 V = normalize(cameraPosition - vW);
+      float mu = clamp(dot(n, V), 0.0, 1.0);
+      float lm = 1.0 - mu;
+      float limb = 1.0 - 0.47 * lm - 0.23 * lm * lm;               // 태양 가시광의 2차 주연 감광
+      vec2 c1 = cells(vL * 34.0), c2 = cells(vL * 9.0 + 7.3);
+      float gran = 0.035 * (0.5 - smoothstep(0.0, 0.35, c1.y - c1.x)) + 0.012 * (0.5 - smoothstep(0.0, 0.5, c2.y - c2.x));
+      float T = tEff * pow(rMean / max(length(vW - center), 0.1), 0.4) * (1.0 + gran);   // 중력 감광: 늘어난 끝은 유효 중력이 약해 차갑다 (T⁴ ∝ g_eff)
+      float g = pow(gShift(vW, velP, cameraPosition, sfc), dop);
+      fragColor = vec4(bbRaw(g * T).rgb * limb * expo, wVis);    // 별이 찢어질 때 광구가 엷어지며 사라진다
+    }`,
+  transparent: true, depthWrite: true,
+});
+const photo = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), photoMat);
+photo.matrixAutoUpdate = false; photo.frustumCulled = false; photo.renderOrder = -2;
+scene.add(photo);
+function updatePhotosphere() {
+  measureStar();
+  photo.visible = ellip.w > 0.01;
+  if (!photo.visible) return;
+  const S = new THREE.Matrix4().makeScale(...ellip.axes);
+  photo.matrix.copy(new THREE.Matrix4().makeTranslation(ellip.center.x, ellip.center.y, ellip.center.z)).multiply(ellip.rot).multiply(S);
+  photo.matrixWorld.copy(photo.matrix);
+  const u = photoMat.uniforms;
+  u.nMat.value.getNormalMatrix(photo.matrixWorld);
+  u.center.value.copy(ellip.center); u.velP.value.copy(computeMat.uniforms.starVelP.value);
+  u.tEff.value = P.tStar; u.rMean.value = ellip.rMean; u.wVis.value = ellip.w; u.time.value = t;
+}
 
-/* ───────── 원반 지도: 원반 입자를 궤도면(z = 0)에 펼쳐 그린다 ───────── */
-const MAP_N = 1024, R_MAP = 80, MAP_K = 12;
+
+/* ───────── 원반 지도: 원반 입자를 궤도면(z = 0)에 펼쳐 면밀도 Σ 를 그린다 ───────── */
+const MAP_N = 1024, R_MAP = 80, MAP_K = 12, MAP_PX = 14;
 const mapRT = new THREE.WebGLRenderTarget(MAP_N, MAP_N, {
   type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   depthBuffer: false, stencilBuffer: false, generateMipmaps: false,
 });
 const mapMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
-  uniforms: { tPos: { value: null }, rMap: { value: R_MAP }, wMap: { value: 0.05 }, mapPx: { value: 14 }, kInst: { value: MAP_K }, dtFrame: { value: 1 }, mu: { value: MU }, rNear: { value: R_NEAR } },
+  uniforms: { tPos: { value: null }, rMap: { value: R_MAP }, wMap: { value: 0.05 }, mapPx: { value: MAP_PX }, kInst: { value: MAP_K }, dtFrame: { value: 1 }, rNear: { value: R_NEAR } },
   vertexShader: /* glsl */`
     precision highp float; precision highp sampler2D;
-    uniform sampler2D tPos; uniform float rMap, wMap, mapPx, kInst, dtFrame, mu, rNear;
+    uniform sampler2D tPos; uniform float rMap, wMap, mapPx, kInst, dtFrame, rNear; in float inst;
     out float vW;
     void main(){
       ivec2 id = ivec2(position.xy);
       vec4 Pp = texelFetch(tPos, id, 0);
       float st = Pp.w; vec3 p = Pp.xyz; float r = length(p);
       float share = st > 1.5 ? 1.0 : 1.0 - smoothstep(rNear * 0.75, rNear, r);
-      if (st < -0.5 || share < 0.001 || r > rMap || r < 0.1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vW = 0.0; return; }
-      // 한 프레임 동안 돈 호를 따라 여러 번 찍는다 (움직임 흐림 — 원반이 매끈한 띠로 보이게)
-      float om = sqrt(mu / (r * r * r));
+      if (st < 0.25 || share < 0.001 || r > rMap || r < 0.1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vW = 0.0; return; }
+      // 한 프레임 동안 돈 호를 따라 여러 번 찍는다 (움직임 흐림)
+      float om = 0.7071 / (r * sqrt(r));
       float smear = clamp(0.5 * om * dtFrame, 0.1, 0.7);
-      float k = float(gl_InstanceID);
+      float k = inst;
       float dphi = (k - 0.5 * (kInst - 1.0)) / max(kInst - 1.0, 1.0) * 2.0 * smear;
       float c = cos(dphi), s = sin(dphi);
-      vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-      gl_Position = vec4(q / rMap, 0.0, 1.0);
+      vec2 qv = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+      gl_Position = vec4(qv / rMap, 0.0, 1.0);
       gl_PointSize = mapPx * (0.8 + 0.7 * r / rMap);
       vW = share * wMap / kInst;
     }`,
@@ -528,25 +842,6 @@ const mapMat = new THREE.ShaderMaterial({
 });
 const mapScene = new THREE.Scene();
 let mapPoints = null;
-// 개발용 ?demo=1: 입자 없이 해석적 원반(고리 + 잡음)으로 지도를 채운다
-const demoMat = new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-  uniforms: { rMap: { value: R_MAP }, tt: { value: 0 } },
-  vertexShader: `out vec2 vP; uniform float rMap; void main(){ vP = position.xy * rMap; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-  fragmentShader: /* glsl */`
-    precision highp float; in vec2 vP; uniform float tt; out vec4 fragColor;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 x){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-    void main(){
-      float r = length(vP), ph = atan(vP.y, vP.x);
-      float prof = smoothstep(2.6, 3.4, r) * smoothstep(30.0, 20.0, r) * pow(6.0 / max(r, 6.0), 0.5);
-      float n = 0.55 + 0.9 * noise(vec2(ph * 6.0 + tt * 0.0, log(r) * 7.0)) * noise(vec2(ph * 17.0, log(r) * 23.0)) * 1.4;
-      fragColor = vec4(0.5 * prof * n, 0.0, 0.0, 1.0);
-    }`,
-});
-const demoMesh = new THREE.Mesh(triGeo, demoMat); demoMesh.frustumCulled = false;
-const demoScene = new THREE.Scene(); demoScene.add(demoMesh);
 function renderDiskMap(dtFrame) {
   if (!mapPoints) return;
   mapMat.uniforms.tPos.value = rts[cur].textures[0];
@@ -554,29 +849,29 @@ function renderDiskMap(dtFrame) {
   renderer.setRenderTarget(mapRT);
   renderer.setClearColor(0x000000, 0);
   renderer.clear(true, false, false);
-  if (q.get('demo')) { renderer.render(demoScene, computeCam); renderer.setRenderTarget(null); return; }
   renderer.render(mapScene, computeCam);
   renderer.setRenderTarget(null);
 }
 
-/* 통계: 입자마다 자기 분류 칸(4×1)에 1을 더한다 */
-const statRT = new THREE.WebGLRenderTarget(4, 1, {
-  type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
-  depthBuffer: false, stencilBuffer: false,
-});
+/* 통계: 입자마다 자기 분류 칸(5×1)에 1을 더한다 — 0 흐름, 1 탈출, 2 원반, 3 흡수, 4 별에 남음 */
+const NCAT = 5;
+const statRT = new THREE.WebGLRenderTarget(NCAT, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
+const EPS_GLSL = /* glsl */`
+  float epsOf(vec3 p, vec3 v){ float r = length(p); float f = max(1.0 - 1.0 / r, 1e-4); float vr = dot(v, p) / r; float vt2 = max(dot(v, v) - vr * vr, 0.0); return f * sqrt((2.0 + vr * vr / f + vt2) / (f * 2.0)); }
+`;
 const statMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
-  uniforms: { tPos: { value: null }, tVel: { value: null }, mu: { value: MU }, rs: { value: RS } },
+  uniforms: { tPos: { value: null }, tVel: { value: null } },
   vertexShader: /* glsl */`
     precision highp float; precision highp sampler2D;
-    uniform sampler2D tPos, tVel; uniform float mu, rs;
+    uniform sampler2D tPos, tVel;
+    ${EPS_GLSL}
     void main(){
       ivec2 id = ivec2(position.xy);
       vec4 Pp = texelFetch(tPos, id, 0); vec4 Vv = texelFetch(tVel, id, 0);
-      float st = Pp.w; float r = length(Pp.xyz);
-      float E = 0.5 * dot(Vv.xyz, Vv.xyz) - mu / max(r - rs, 0.05);
-      float cat = st < -1.5 ? 1.0 : (st < -0.5 ? 3.0 : (st > 1.5 ? 2.0 : (E > 0.0 ? 1.0 : 0.0)));
-      gl_Position = vec4((cat + 0.5) / 4.0 * 2.0 - 1.0, 0.0, 0.0, 1.0);
+      float st = Pp.w;
+      float cat = st < -1.5 ? 1.0 : (st < -0.5 ? 3.0 : (st < 0.25 ? 4.0 : (st > 1.5 ? 2.0 : (epsOf(Pp.xyz, Vv.xyz) > 1.0 ? 1.0 : 0.0))));
+      gl_Position = vec4((cat + 0.5) / ${NCAT}.0 * 2.0 - 1.0, 0.0, 0.0, 1.0);
       gl_PointSize = 1.0;
     }`,
   fragmentShader: `precision highp float; out vec4 fragColor; void main(){ fragColor = vec4(1.0, 0.0, 0.0, 1.0); }`,
@@ -584,23 +879,19 @@ const statMat = new THREE.ShaderMaterial({
 });
 const statScene = new THREE.Scene();
 let statPoints = null;
-// 가장 묶인 입자의 에너지 (MIN 블렌딩으로 1×1 에 모은다) → 귀환 시간
-const minRT = new THREE.WebGLRenderTarget(1, 1, {
-  type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
-  depthBuffer: false, stencilBuffer: false,
-});
+// 가장 묶인 흐름 입자의 결합 에너지 e = (ε − 1)c² (MIN 블렌딩으로 1×1 에 모은다) → 귀환 시간
+const minRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
 const minMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
-  uniforms: { tPos: { value: null }, tVel: { value: null }, mu: { value: MU }, rs: { value: RS } },
+  uniforms: { tPos: { value: null }, tVel: { value: null } },
   vertexShader: /* glsl */`
     precision highp float; precision highp sampler2D;
-    uniform sampler2D tPos, tVel; uniform float mu, rs; out float vE;
+    uniform sampler2D tPos, tVel; out float vE;
+    ${EPS_GLSL}
     void main(){
       ivec2 id = ivec2(position.xy);
       vec4 Pp = texelFetch(tPos, id, 0); vec4 Vv = texelFetch(tVel, id, 0);
-      float r = length(Pp.xyz);
-      // 죽었거나 이미 원반이 된(에너지를 잃은) 입자는 뺀다
-      vE = (Pp.w < -0.5 || Pp.w > 1.5) ? 1.0 : 0.5 * dot(Vv.xyz, Vv.xyz) - mu / max(r - rs, 0.05);
+      vE = (Pp.w < 0.25 || Pp.w > 1.5) ? 1.0 : (epsOf(Pp.xyz, Vv.xyz) - 1.0) * 2.0;
       gl_Position = vec4(0.0, 0.0, 0.0, 1.0); gl_PointSize = 1.0;
     }`,
   fragmentShader: `precision highp float; in float vE; out vec4 fragColor; void main(){ fragColor = vec4(vE, 0.0, 0.0, 1.0); }`,
@@ -623,8 +914,8 @@ function readMinEnergy() {
   renderer.setRenderTarget(null);
   eMin = minBuf[0];
 }
-const statBuf = new Float32Array(16);
-const frac = { stream: 1, esc: 0, disk: 0, bh: 0 };
+const statBuf = new Float32Array(NCAT * 4);
+const frac = { stream: 0, esc: 0, disk: 0, bh: 0, core: 1 };
 function readStats() {
   if (!canFloatBlend || !statPoints) return;
   statMat.uniforms.tPos.value = rts[cur].textures[0];
@@ -633,11 +924,11 @@ function readStats() {
   renderer.setClearColor(0x000000, 0);
   renderer.clear(true, false, false);
   renderer.render(statScene, computeCam);
-  renderer.readRenderTargetPixels(statRT, 0, 0, 4, 1, statBuf);
+  renderer.readRenderTargetPixels(statRT, 0, 0, NCAT, 1, statBuf);
   renderer.setRenderTarget(null);
-  const tot = Math.max(1, statBuf[0] + statBuf[4] + statBuf[8] + statBuf[12]);
-  if (!disrupted) { frac.stream = 1; frac.esc = 0; frac.disk = 0; frac.bh = 0; return; }
-  frac.stream = statBuf[0] / tot; frac.esc = statBuf[4] / tot; frac.disk = statBuf[8] / tot; frac.bh = statBuf[12] / tot;
+  const c = [0, 1, 2, 3, 4].map((i) => statBuf[i * 4]);
+  const tot = Math.max(1, c.reduce((a, b) => a + b, 0));
+  frac.stream = c[0] / tot; frac.esc = c[1] / tot; frac.disk = c[2] / tot; frac.bh = c[3] / tot; frac.core = c[4] / tot;
 }
 
 function buildParticles(n) {
@@ -650,43 +941,29 @@ function buildParticles(n) {
   const attr = new THREE.BufferAttribute(ref, 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', attr);
-  if (points) { scene.remove(points); points.geometry.dispose(); }
-  points = new THREE.Points(geo, pointsMat); points.frustumCulled = false; scene.add(points);
-  if (starPoints) { scene.remove(starPoints); }
-  starPoints = new THREE.Points(geo, starMat); starPoints.frustumCulled = false; starPoints.renderOrder = -1; scene.add(starPoints);
-  starMat.uniforms.sizeWorld.value = 3.2 * 1.6 * RSTAR / Math.cbrt(count);   // 겉층 입자 간격의 약 3배
-  if (statPoints) { statScene.remove(statPoints); }
-  statPoints = new THREE.Points(geo, statMat); statPoints.frustumCulled = false; statScene.add(statPoints);
-  if (minPoints) { minScene.remove(minPoints); }
-  minPoints = new THREE.Points(geo, minMat); minPoints.frustumCulled = false; minScene.add(minPoints);
-  // 원반 지도는 같은 입자를 MAP_K 번씩(인스턴스) 찍는다
+  const mk = (old, mat, sc, order = 0) => { if (old) sc.remove(old); const p = new THREE.Points(geo, mat); p.frustumCulled = false; p.renderOrder = order; sc.add(p); return p; };
+  points = mk(points, pointsMat, scene);
+  starPoints = mk(starPoints, starMat, scene, -1);
+  statPoints = mk(statPoints, statMat, statScene);
+  minPoints = mk(minPoints, minMat, minScene);
+  histPoints = mk(histPoints, histMat, histScene);
+  { const g3 = new THREE.InstancedBufferGeometry(); g3.setAttribute('position', attr); g3.setAttribute('inst', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1)); g3.instanceCount = 3;
+    if (momPoints) momScene.remove(momPoints); momPoints = new THREE.Points(g3, momMat); momPoints.frustumCulled = false; momScene.add(momPoints); }
   const igeo = new THREE.InstancedBufferGeometry();
   igeo.setAttribute('position', attr);
+  igeo.setAttribute('inst', new THREE.InstancedBufferAttribute(new Float32Array(MAP_K).map((_, i) => i), 1));   // 인스턴스 속성이 있어야 three 가 여러 번 그린다
   igeo.instanceCount = MAP_K;
   if (mapPoints) { mapScene.remove(mapPoints); mapPoints.geometry.dispose(); }
   mapPoints = new THREE.Points(igeo, mapMat); mapPoints.frustumCulled = false; mapScene.add(mapPoints);
-  pointsMat.uniforms.gain.value = 50 / count;
+  pointsMat.uniforms.gain.value = 0.014 * Math.pow(262144 / count, 0.5);
   mapMat.uniforms.wMap.value = 0.05 * 262144 / count;
+  starMat.uniforms.count.value = count;
+  computeMat.uniforms.invCount.value = 1 / count;
 }
 
-/* ───────── 별 · 안내선 ───────── */
-function radialTexture(inner, outer) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, inner); grd.addColorStop(0.35, inner.replace(/[\d.]+\)$/, '0.55)')); grd.addColorStop(1, outer);
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
-}
-const starGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-  map: radialTexture('rgba(255,225,170,1)', 'rgba(255,150,60,0)'), blending: THREE.AdditiveBlending,
-  depthWrite: false, transparent: true, opacity: 0.25,
-}));
-starGlow.scale.set(1.6 * RSTAR, 1.6 * RSTAR, 1);
-scene.add(starGlow);
+/* ───────── 안내선 ───────── */
 // 그림자 안쪽을 깊이로 막아 안내선·입자가 블랙홀을 뚫고 보이지 않게 한다 (그림자 자체는 광선 추적이 그린다)
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(2.5 * RS, 48, 32), new THREE.MeshBasicMaterial({ color: 0x000000 })));
-
 const guides = new THREE.Group(); scene.add(guides);
 function buildGuides() {
   while (guides.children.length) { const o = guides.children.pop(); o.geometry.dispose(); o.material.dispose(); }
@@ -704,11 +981,19 @@ function buildGuides() {
   guides.add(circ(ISCO, 0xff6a4d, 0.3));
 }
 
-/* ───────── 하늘: 은하수 띠와 별을 큐브맵에 한 번 구워 둔다 (광선 추적이 휘어진 방향으로 읽는다) ───────── */
+/* ───────── 하늘: 은하수 띠와 별을 큐브맵에 한 번 구워 둔다 ───────── */
+function radialTexture(inner, outer) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, inner); grd.addColorStop(0.35, inner.replace(/[\d.]+\)$/, '0.55)')); grd.addColorStop(1, outer);
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const skyScene = new THREE.Scene();
 skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 32), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
-  uniforms: {},
   vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     precision highp float; varying vec3 vDir;
@@ -746,38 +1031,21 @@ skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 32), new THREE.Sh
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   })));
 }
-function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const skyRT = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 new THREE.CubeCamera(1, 5000, skyRT).update(renderer, skyScene);
 
 /* ───────── 블랙홀 + 원반: 화소마다 슈바르츠실트 빛 경로를 거꾸로 추적 ─────────
    광선 방정식 ẍ = −(3/2) h² x / r⁵ (h = |x × v|, r_s = 1) 는 u'' + u = (3/2) u² 와 같다.
-   원반면(z = 0)을 가로지를 때마다 원반 지도를 읽어 방출을 더하고, 빠져나간 방향으로 하늘을 읽는다.   */
-const PLANCK = /* glsl */`
-  // 흑체 색(선형 sRGB, 밝기 1 로 맞춤) — 플랑크 궤적 근사 (Kang 외 2002)
-  vec3 planck(float T){
-    T = clamp(T, 1667.0, 25000.0);
-    float t = 1000.0 / T, t2 = t * t, t3 = t2 * t;
-    float x = T < 4000.0 ? (-0.2661239 * t3 - 0.2343589 * t2 + 0.8776956 * t + 0.179910)
-                         : (-3.0258469 * t3 + 2.1070379 * t2 + 0.2226347 * t + 0.240390);
-    float x2 = x * x, x3 = x2 * x;
-    float y = T < 2222.0 ? (-1.1063814 * x3 - 1.34811020 * x2 + 2.18555832 * x - 0.20219683)
-            : T < 4000.0 ? (-0.9549476 * x3 - 1.37418593 * x2 + 2.09137015 * x - 0.16748867)
-                         : ( 3.0817580 * x3 - 5.87338670 * x2 + 3.75112997 * x - 0.37001483);
-    float X = x / y, Z = (1.0 - x - y) / y;
-    vec3 rgb = vec3( 3.2406 * X - 1.5372 - 0.4986 * Z,
-                    -0.9689 * X + 1.8758 + 0.0415 * Z,
-                     0.0557 * X - 0.2040 + 1.0570 * Z);
-    return max(rgb, 0.0);
-  }
-`;
+   카메라는 정지 관측자: 국소 시선 방향을 좌표 방향으로 바꿀 때 tanα_좌표 = tanα_국소 / √(1 − 1/r_cam).
+   원반: 입자가 만든 면밀도 Σ 에서 점성 가열 D = (9/8)νΣΩ² (ν ∝ r^{1/2}) → T ∝ Σ^{1/4} r^{−5/8}.
+   진동수 비 g = √(1 − 1.5/r) / [√(1 − 1/r_cam)(1 − Ωλ)], 관측 스펙트럼 = B_ν(gT).  */
 const bhMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
   uniforms: {
-    tSky: { value: skyRT.texture }, tDisk: { value: mapRT.texture },
+    tSky: { value: skyRT.texture }, tDisk: { value: mapRT.texture }, tLut: { value: lutTex },
     camPos: { value: new THREE.Vector3() }, invPV: { value: new THREE.Matrix4() },
-    rMap: { value: R_MAP }, rIn: { value: 1.5 }, qStep: { value: P.lq }, doppler: { value: P.doppler },
-    tIn: { value: P.tIn }, tExp: { value: 0.6 }, diskGain: { value: 1.0 }, diskAlpha: { value: 9.0 }, hRel: { value: 0.04 },
+    rMap: { value: R_MAP }, qStep: { value: P.lq }, dop: { value: 1 }, tD: { value: P.tD }, kSig: { value: 1 }, mapPx: { value: MAP_PX },
+    rRef: { value: 36 }, expo: { value: 1 }, diskAlpha: { value: 9.0 }, hRel: { value: 0.04 }, time: { value: 0 },
   },
   vertexShader: /* glsl */`
     precision highp float;
@@ -789,80 +1057,89 @@ const bhMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */`
     precision highp float; precision highp sampler2D; precision highp samplerCube;
-    uniform samplerCube tSky; uniform sampler2D tDisk;
-    uniform vec3 camPos; uniform float rMap, rIn, qStep, doppler, tIn, tExp, diskGain, diskAlpha, hRel;
+    uniform samplerCube tSky; uniform sampler2D tDisk, tLut;
+    uniform vec3 camPos; uniform float rMap, qStep, dop, tD, kSig, mapPx, rRef, expo, diskAlpha, hRel, time;
     in vec3 vDir; out vec4 fragColor;
-    ${PLANCK}
+    ${BBLUT}
     vec3 skyAt(vec3 d){ return texture(tSky, d).rgb; }
     float hash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
       return mix(mix(mix(hash(i), hash(i+vec3(1,0,0)), f.x), mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
                  mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x), mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y), f.z); }
-    // 반지름 rc 의 원반 가스가 내는 색·밝기. lam = 실제 광자의 z 각운동량 (관측자 쪽으로 가는 방향 기준)
-    vec3 diskColor(float rc, float lam){
-      float T = tIn * pow(3.0 / rc, tExp);                 // 안쪽일수록 뜨겁다 (얇은 원반 T ∝ r^-3/4 를 완만하게)
-      float Om = sqrt(0.5 / (rc * rc * rc));               // 기하 단위(M = r_s/2) 원 궤도 각속도
-      float g = sqrt(max(1.0 - 1.5 / rc, 0.02)) / max(1.0 - Om * lam, 0.08);   // 중력 적색편이 × 도플러
-      g = pow(g, doppler);
-      float Tobs = T * g;
-      return planck(Tobs) * pow(Tobs / tIn, 1.3) * g * g * g;   // 관측 밝기 ∝ g⁴ (색온도 g 배), 온도 의존은 완만하게
+    // 기체와 함께 도는 잔무늬 (차등 회전; 두 위상을 번갈아 섞어 무한히 감기지 않게)
+    float swirl(vec2 e, float lr, float zH, float Om){
+      const float PER = 120.0;
+      float t1 = mod(time, PER), t2 = mod(time + 0.5 * PER, PER);
+      float w = 1.0 - abs(2.0 * t1 / PER - 1.0);
+      float a1 = -Om * t1, a2 = -Om * t2;
+      vec2 e1 = vec2(cos(a1) * e.x - sin(a1) * e.y, sin(a1) * e.x + cos(a1) * e.y);
+      vec2 e2 = vec2(cos(a2) * e.x - sin(a2) * e.y, sin(a2) * e.x + cos(a2) * e.y);
+      float n1 = noise(vec3(lr * 11.0, e1 * 1.6 + zH * 0.35)) * (0.6 + 0.8 * noise(vec3(lr * 4.0 + 7.0, e1 * 3.5 + 3.0)));
+      float n2 = noise(vec3(lr * 11.0 + 5.3, e2 * 1.6 + zH * 0.35)) * (0.6 + 0.8 * noise(vec3(lr * 4.0 + 2.0, e2 * 3.5 + 9.0)));
+      return w * n1 + (1.0 - w) * n2;
     }
-    // 두께 있는 원반: 면밀도 Σ(x,y) 를 높이 H = hRel·r 의 가우스 층으로 펼친다. 구간 [x, xn] 의 방출·흡수
-    void diskSlab(vec3 x, vec3 xn, float ds, float lam, inout vec3 col, inout float tr){
+    // 두께 있는 원반: 면밀도 Σ(x,y) 를 높이 H = hRel·r 의 층으로 펼친다. 구간 [x, xn] 의 방출·흡수 (원천 함수 = B_ν(gT))
+    void diskSlab(vec3 x, vec3 xn, float ds, float lam, float sfc, inout vec3 col, inout float tr){
       vec3 xm = 0.5 * (x + xn);
       float rc = length(xm.xy);
-      if (rc < rIn || rc > rMap) return;
+      if (rc < 1.05 || rc > rMap) return;
       float H = hRel * rc;
       float zz = xm.z / (1.6 * H); zz *= zz;
-      float gz = exp(-zz * zz) / (2.9 * H);            // 위아래 경계가 또렷한 층 (초가우스), 적분값 1
+      float gz = exp(-zz * zz) / (2.9 * H);
       if (gz < 1e-4) return;
       float sig = texture(tDisk, xm.xy / (2.0 * rMap) + 0.5).r;
-      if (sig < 1e-5) return;
-      // 차등 회전으로 감긴 동심 줄무늬 + 덩어리 (반지름 방향은 촘촘, 방위각 방향은 길게)
-      vec2 e = xm.xy / rc; float lr = log(rc);
-      float streak = noise(vec3(lr * 11.0, e * 1.6 + xm.z / H * 0.35));
-      float clump = noise(vec3(lr * 4.0 + 7.0, e * 3.5 + 3.0));
-      float nz = 0.08 + 1.9 * smoothstep(0.3, 0.72, streak) * (0.5 + clump);
-      float rho = gz * nz;
-      // 방출은 흡수에 비례(원천 함수 S) — 짙은 곳은 불투명한 표면처럼, 옅은 곳은 비쳐 보인다
-      float a = 1.0 - exp(-pow(sig, 0.7) * rho * diskAlpha * ds);
-      vec3 S = diskColor(rc, lam) * diskGain * (0.75 + 0.5 * streak);
+      if (sig < 1e-6) return;
+      float sz = mapPx * (0.8 + 0.7 * rc / rMap);
+      float sigN = sig * kSig / (sz * sz);                         // Σ / Σ_ref (Σ_ref = 별 전체가 반지름 2r_p 안에 고르게 퍼졌을 때)
+      float Om = 0.70710678 / (rc * sqrt(rc));                      // 케플러 각속도 (c = 1 단위, M = 1/2)
+      float sw = swirl(xm.xy / rc, log(rc), xm.z / H, Om);
+      float T = tD * pow(sigN, 0.25) * pow(rc / rRef, -0.625) * (0.92 + 0.16 * sw);
+      float rho = gz * (0.35 + 1.3 * sw);
+      float a = 1.0 - exp(-pow(sigN, 0.7) * rho * diskAlpha * ds);
+      float g = sqrt(max(1.0 - 1.5 / rc, 1e-3)) / (sfc * max(1.0 - Om * lam, 0.05));
+      g = pow(g, dop);
+      vec3 S = bbRaw(g * T).rgb * expo;
       col += tr * S * a; tr *= 1.0 - a;
     }
     void main(){
       vec3 d = normalize(vDir);
       vec3 o = camPos;
-      vec3 hv = cross(o, d); float h2 = dot(hv, hv); float b = sqrt(h2);
-      float lam = -hv.z;
-      float ro = length(o), od = dot(o, d);
+      float ro = length(o);
       if (ro < 1.0) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      float fc = 1.0 - 1.0 / ro, sfc = sqrt(fc);
+      vec3 er = o / ro; float nr = dot(d, er); vec3 nt = d - nr * er;
+      vec3 v0 = normalize(nr * sfc * er + nt);                    // 국소 각도 → 좌표 각도
+      float bImp = ro * length(nt) / sfc;                          // 충격 매개변수 b = L/E
+      vec3 hv = cross(o, v0); float h2 = dot(hv, hv);
+      float lam = h2 > 1e-12 ? -bImp * hv.z / sqrt(h2) : 0.0;       // 실제(시간 순방향) 광자의 L_z/E
+      float od = dot(o, v0), b = sqrt(h2);
       // 블랙홀 곁을 지나지 않는 광선: 직선 + 약한 휨 (α = 2 r_s / b)
       if (b > rMap || (ro > rMap && od > 0.0)) {
-        vec3 pc = o - od * d;
-        vec3 dd = normalize(d - (2.0 / max(b, 1.0)) * pc / max(b, 1e-3));
+        vec3 pc = o - od * v0;
+        vec3 dd = normalize(v0 - (2.0 / max(bImp, 1.0)) * pc / max(b, 1e-3));
         fragColor = vec4(skyAt(dd), 1.0); return;
       }
       vec3 x = o;
-      if (ro > rMap) x = o + (-od - sqrt(max(rMap * rMap - b * b, 0.0))) * d;
-      vec3 v = d;
+      if (ro > rMap) x = o + (-od - sqrt(max(rMap * rMap - b * b, 0.0))) * v0;
+      vec3 v = v0;
       float r = length(x);
       vec3 a = -1.5 * h2 * x / (r * r * r * r * r);
       vec3 col = vec3(0.0); float tr = 1.0; bool escaped = false;
-      for (int i = 0; i < 640; i++) {
-        float ds = qStep * clamp(0.045 * r, 0.035, 2.5);
-        float H = hRel * max(length(x.xy), rIn);
+      for (int i = 0; i < 700; i++) {
+        float ds = qStep * clamp(0.045 * r, 0.03, 2.5);
+        float H = hRel * max(length(x.xy), 1.5);
         float zb = 2.6 * H;
         bool slab = abs(x.z) < zb && r < rMap;
-        if (slab) ds = min(ds, qStep * max(0.3 * H, 0.03));           // 가스층 안에서는 촘촘히
-        else if (r < rMap && x.z * v.z < 0.0) ds = min(ds, max((abs(x.z) - zb) / max(abs(v.z), 1e-3) + 0.02, 0.03));   // 얇은 층을 건너뛰지 않게 경계까지만
+        if (slab) ds = min(ds, qStep * max(0.3 * H, 0.03));
+        else if (r < rMap && x.z * v.z < 0.0) ds = min(ds, max((abs(x.z) - zb) / max(abs(v.z), 1e-3) + 0.02, 0.03));
         vec3 vh = v + 0.5 * ds * a;
         vec3 xn = x + ds * vh;
         float rn = length(xn);
         vec3 an = -1.5 * h2 * xn / (rn * rn * rn * rn * rn);
         vec3 vn = vh + 0.5 * ds * an;
-        if (slab) { diskSlab(x, xn, ds, lam, col, tr); if (tr < 0.01) break; }
+        if (slab) { diskSlab(x, xn, ds, lam, sfc, col, tr); if (tr < 0.01) break; }
         x = xn; v = vn; a = an; r = rn;
-        if (r < 1.0) break;                                  // 지평선으로
+        if (r < 1.0) break;
         if (r > rMap && dot(x, v) > 0.0) { escaped = true; break; }
       }
       if (escaped) col += tr * skyAt(normalize(v));
@@ -874,36 +1151,69 @@ const bhQuad = new THREE.Mesh(triGeo, bhMat);
 bhQuad.frustumCulled = false; bhQuad.renderOrder = -10;
 scene.add(bhQuad);
 
-function updateBH() {
+// 원반 면밀도 기준: 지도 한 입자의 발자국 적분 = wMap · 0.3294 · (점 크기)² (텍셀 단위)
+function updateSigmaRef() {
+  const texelA = (2 * R_MAP / MAP_N) ** 2;
+  const Rref = 2 * rp;                                        // 원형화 반지름
+  bhMat.uniforms.kSig.value = Math.PI * Rref * Rref / (0.05 * 262144 * 0.3294 * texelA);
+  bhMat.uniforms.rRef.value = Rref;
+}
+
+/* 자동 노출: 원반 지도에서 블랙홀 둘레(±10 r_s)의 가장 뜨거운 온도를 읽어 카메라처럼 노출을 맞춘다 */
+const AE_N = 128, aeBuf = new Uint16Array(AE_N * AE_N * 4);
+let diskTmax = 0, aeLum = 1;
+function measureDisk() {
+  const x0 = MAP_N / 2 - AE_N / 2;
+  renderer.readRenderTargetPixels(mapRT, x0, x0, AE_N, AE_N, aeBuf);
+  const u = bhMat.uniforms, tex = 2 * R_MAP / MAP_N;
+  let tm = 0;
+  for (let j = 0; j < AE_N; j += 2) for (let i = 0; i < AE_N; i += 2) {
+    const sig = THREE.DataUtils.fromHalfFloat(aeBuf[(j * AE_N + i) * 4]);
+    if (sig < 1e-6) continue;
+    const x = (x0 + i + 0.5) * tex - R_MAP, y = (x0 + j + 0.5) * tex - R_MAP, r = Math.hypot(x, y);
+    if (r < ISCO) continue;
+    const sz = MAP_PX * (0.8 + 0.7 * r / R_MAP);
+    const T = P.tD * Math.pow(sig * u.kSig.value / (sz * sz), 0.25) * Math.pow(r / u.rRef.value, -0.625);
+    if (T > tm) tm = T;
+  }
+  diskTmax = tm;
+}
+function updateView() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   const u = bhMat.uniforms;
   u.camPos.value.copy(camera.position);
   u.invPV.value.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
-  u.qStep.value = P.lq; u.doppler.value = P.doppler; u.diskGain.value = P.diskGain; u.tIn.value = P.tIn; u.hRel.value = P.hRel;
+  u.qStep.value = P.lq; u.dop.value = P.doppler; u.tD.value = P.tD; u.hRel.value = P.hRel; u.time.value = t;
+  // 노출 기준: 별 표면, 원반이 더 밝아지면 원반 최고 온도의 0.75 배 흑체 (자동 노출을 끄면 별 표면 고정)
+  const tRef = P.autoExpo ? Math.max(P.tStar, 0.75 * diskTmax) : P.tStar;
+  aeLum += (lumAt(tRef) - aeLum) * (q.has('shot') ? 1 : 0.08);
+  const expo = P.expo / aeLum;
+  u.expo.value = expo;
+  const dCam = camera.position.length(), sfc = Math.sqrt(Math.max(1 - 1 / dCam, 1e-4));
   const o = new THREE.Vector3(0, 0, 0).applyMatrix4(camera.matrixWorldInverse);
   const dL = -o.z;
-  const pu = pointsMat.uniforms, su = starMat.uniforms;
-  pu.res.value.copy(size); su.res.value.copy(size);
-  pu.fPx.value = su.fPx.value = (size.y / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  pu.dL.value = su.dL.value = dL;
-  const sp = shadowPass.uniforms; sp.res.value.copy(size);
-  if (dL < 1.5) { pu.lensOn.value = su.lensOn.value = 0; sp.shPx.value = 0; return; }
+  const fPx = (size.y / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const ndc = new THREE.Vector3(0, 0, 0).project(camera);
-  pu.bhPx.value.set((ndc.x + 1) / 2 * size.x, (ndc.y + 1) / 2 * size.y); su.bhPx.value.copy(pu.bhPx.value);
-  pu.lensOn.value = su.lensOn.value = 1;
+  for (const m of [pointsMat, starMat, photoMat]) {
+    const pu = m.uniforms;
+    pu.res.value.copy(size); pu.fPx.value = fPx; pu.dL.value = dL; pu.sfc.value = sfc; pu.expo.value = expo; pu.dop.value = P.doppler;
+    pu.lensOn.value = dL < 1.5 ? 0 : 1;
+    pu.bhPx.value.set((ndc.x + 1) / 2 * size.x, (ndc.y + 1) / 2 * size.y);
+  }
+  const sp = shadowPass.uniforms; sp.res.value.copy(size);
+  if (dL < 1.5) { sp.shPx.value = 0; return; }
   // 슈바르츠실트 그림자의 겉보기 각반지름: sin θ = (3√3/2) √(1 − r_s/d) / d
-  const dCam = camera.position.length();
   const sinTh = Math.min(0.999, 2.598 * Math.sqrt(Math.max(0, 1 - 1 / dCam)) / dCam);
-  sp.center.value.copy(pu.bhPx.value);
-  sp.shPx.value = pu.fPx.value * Math.tan(Math.asin(sinTh));
+  sp.center.value.copy(pointsMat.uniforms.bhPx.value);
+  sp.shPx.value = fPx * Math.tan(Math.asin(sinTh));
 }
 
 /* ───────── 후처리: 블룸 ───────── */
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.3, 0.85);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.3, 0.9);
 composer.addPass(bloom);
-// 블룸이 그림자 안으로 번지지 않도록 블룸 뒤에 그림자(겉보기 반지름 ≈ 2.6 r_s)를 한 번 더 덮는다
+// 블룸이 그림자 안으로 번지지 않도록 블룸 뒤에 그림자를 한 번 더 덮는다
 const ShadowShader = {
   uniforms: { tDiffuse: { value: null }, center: { value: new THREE.Vector2() }, shPx: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -919,37 +1229,26 @@ const shadowPass = new ShaderPass(ShadowShader); composer.addPass(shadowPass);
 composer.addPass(new OutputPass());
 
 /* ───────── 시뮬레이션 상태 ───────── */
-let t = 0, disrupted = false, tDis = 0, seed = 1, passedPeri = false, frame = 0;
+let t = 0, disrupted = false, partial = false, tDis = 0, seed = 1, passedPeri = false, frame = 0, tMin = null;
 function restart() {
+  if (polyInfo.n !== P.poly) buildPolytrope(P.poly);
   setupOrbit();
   buildGuides();
-  t = t0; disrupted = false; passedPeri = false; seed = (seed * 7 + 13) % 100000;
+  updateSigmaRef();
+  t = t0; disrupted = false; partial = false; passedPeri = false; tMin = null; seed = (seed * 7 + 13) % 100000;
   const u = computeMat.uniforms;
-  u.rp.value = rp; u.seed.value = seed; starMat.uniforms.seed.value = seed;
+  u.rp.value = rp; u.seed.value = seed; u.tStar.value = P.tStar; starMat.uniforms.seed.value = seed;
   const s = starState(t);
-  u.starPos.value.copy(s.pos); u.starVel.value.copy(s.vel);
-  setBinding(s.r);
+  u.starPos.value.copy(s.pos); u.starVelC.value.copy(s.velC); u.starVelP.value.copy(s.velP);
   computeStep(0, true);
-  frac.stream = 1; frac.esc = 0; frac.disk = 0; frac.bh = 0;
-  pointsMat.uniforms.disrupted.value = 0;
+  frac.stream = 0; frac.esc = 0; frac.disk = 0; frac.bh = 0; frac.core = 1;
   $('rpV').textContent = rp.toFixed(1) + ' r_s';
-  $('tminV').textContent = P.beta < 1 ? '해당 없음' : '파괴 뒤 측정';
-}
-
-// 별을 묶는 힘: 멀리서는 단단하게(큰 별이 접근 중에 미리 무너지지 않게), 조석 반지름에 다가갈수록 풀어 준다.
-// r = 1.8 r_t 에서 r_t 까지 매끄럽게 0 으로 → 그 사이에 별이 블랙홀 쪽으로 물방울처럼 늘어난다.
-const STIFF = 12;
-function setBinding(r) {
-  const u = computeMat.uniforms;
-  const w = THREE.MathUtils.smoothstep(r, RT, 1.8 * RT);
-  u.bindK.value = Math.max(1e-7, STIFF * w * 2 * MU / RT ** 3);
-  u.bindGamma.value = 0.6 * Math.sqrt(u.bindK.value);
+  $('tminV').textContent = '파괴 뒤 측정';
 }
 
 function autoSpeed(s) {
   if (!disrupted) return THREE.MathUtils.clamp(0.9 * Math.pow(s.r / (1.5 * RT), 1.5), 1.2, 60);
   const since = t - tDis;
-  // 찢기는 순간(처음 150 단위)은 천천히, 그 뒤로는 원반이 쌓이는 긴 시간을 빠르게
   if (since < 150) return 1.5;
   return Math.min(100, 1.5 + 98.5 * Math.pow((since - 150) / 3500, 1.2));
 }
@@ -957,14 +1256,18 @@ function autoSpeed(s) {
 function stepSim(dtSim) {
   const u = computeMat.uniforms;
   const s = starState(t);
-  if (!disrupted) setBinding(s.r);
-  if (!disrupted && t >= tCross) { disrupted = true; tDis = t; u.bindK.value = 0; u.bindGamma.value = 0; pointsMat.uniforms.disrupted.value = 1; }
+  // 멀리 있는 동안만 별 안의 작은 흔들림을 가라앉힌다 (입자 표본의 잡음)
+  u.damp.value = s.r > 4 * RT && t < 0 ? 0.03 : 0;
+  // 별의 중심이 조석 반지름을 지나면 "파괴" 단계로 (실제로 찢기는지는 자체 중력이 정한다)
+  if (!disrupted && t >= tCross) { disrupted = true; tDis = t; }
   if (t > 0) passedPeri = true;
-  u.starPos.value.copy(s.pos); u.starVel.value.copy(s.vel);
+  u.starPos.value.copy(s.pos); u.starVelC.value.copy(s.velC); u.starVelP.value.copy(s.velP);
   computeStep(dtSim, false);
   t += dtSim;
-  // 풀려난 직후(에너지가 굳은 뒤) 가장 묶인 입자의 에너지로 귀환 시간을 한 번 정한다
-  if (disrupted && tMin === null && t - tDis > 40) {
+  if (!disrupted && passedPeri && frac.core < 0.98 && !partial) { partial = true; tDis = t; }
+  // 풀려난 뒤(에너지가 굳은 뒤) 가장 묶인 입자의 에너지로 귀환 시간을 정한다
+  const tRef = disrupted || partial ? tDis : Infinity;
+  if (tMin === null && t - tRef > 60) {
     readMinEnergy();
     if (eMin < 0) { tMin = 2 * Math.PI * MU / Math.pow(2 * -eMin, 1.5); $('tminV').textContent = '≈ ' + Math.round(tMin).toLocaleString(); }
   }
@@ -973,13 +1276,13 @@ function stepSim(dtSim) {
 
 /* ───────── 화면 글 ───────── */
 const PHASES = [
-  '별이 포물선 궤도로 다가옵니다. 조석 반지름 r_t(주황 점선) 안쪽에서는 블랙홀의 조석력이 별의 자체 중력을 이깁니다. 블랙홀에 가까운 쪽이 더 세게 당겨져 별이 블랙홀 방향으로 길게 늘어납니다.',
-  '별이 길게 늘어나며 찢어집니다(스파게티화). 블랙홀에 가까운 쪽 물질은 더 깊은 퍼텐셜에 있어 에너지가 낮고, 먼 쪽은 높습니다. 이 에너지 차이가 운명을 가릅니다.',
-  '에너지가 음(−)인 절반은 블랙홀에 묶여 길쭉한 타원 궤도를 돌아 되돌아오고, 양(+)인 절반은 영원히 달아나며 식어 갑니다.',
-  '되돌아온 흐름이 두 번째 근점에서 서로 부딪혀 에너지를 잃고(각운동량은 보존) 원 궤도로 정리되어 강착원반이 됩니다. 안쪽일수록 뜨겁고 점성으로 서서히 빨려듭니다. 블랙홀 뒤쪽 원반이 위아래로 휘어 보이는 것과, 다가오는 쪽이 더 밝고 푸른 것(도플러 빔)이 시공간 왜곡의 효과입니다.',
+  '별이 포물선 궤도로 다가옵니다. 별은 자체 중력과 내부 압력으로 둥글게 묶여 있지만, 조석 반지름 r_t(주황 점선)에 가까워지면 블랙홀의 조석력이 자체 중력과 겨룹니다. 블랙홀에 가까운 쪽이 더 세게 당겨져 별이 블랙홀 방향으로 길게 늘어납니다.',
+  '별이 길게 늘어나며 찢어집니다(스파게티화). 근점에서는 궤도면 위아래로 눌렸다가 다시 부풉니다. 블랙홀에 가까운 쪽 물질은 더 깊은 퍼텐셜에 있어 에너지가 낮고, 먼 쪽은 높습니다. 이 에너지 차이가 운명을 가릅니다.',
+  '에너지가 음(−)인 절반은 블랙홀에 묶여 길쭉한 타원 궤도를 돌아 되돌아오고, 양(+)인 절반은 영원히 달아나며 식어 갑니다. 흐름이 멀어지며 부풀어 차가워지므로 점점 붉고 어두워집니다.',
+  '되돌아온 흐름은 일반상대론의 근점 세차로 방향이 틀어져 다른 흐름과 부딪히고, 충격으로 에너지를 잃어(각운동량은 보존) 원 궤도로 정리되어 강착원반이 됩니다. 원반의 밝기는 쌓인 기체의 면밀도와 점성 가열로 정해지고, ISCO(빨간 점선) 안쪽은 안정 궤도가 없어 빨려듭니다. 블랙홀 뒤쪽 원반이 위아래로 휘어 보이는 것과, 다가오는 쪽이 더 밝고 푸른 것(도플러 빔)이 시공간의 효과입니다.',
 ];
-function phaseIndex(s) {
-  if (!disrupted) return 0;
+function phaseIndex() {
+  if (!disrupted && !partial) return 0;
   const since = t - tDis;
   if (since < 2.5 * Math.sqrt(rp ** 3 / MU)) return 1;
   if (tMin === null || since < tMin) return 2;
@@ -987,30 +1290,33 @@ function phaseIndex(s) {
 }
 let lastPhase = -1;
 function updateUI(s, fps) {
-  const ph = phaseIndex(s);
+  const ph = phaseIndex();
   if (ph !== lastPhase) {
     if (P.view === 'orbit' && lastPhase >= 0) wantDist = ph === 3 ? 78 : (ph === 0 ? 125 : wantDist);
     lastPhase = ph;
     document.querySelectorAll('ol.phases li').forEach((li, i) => { li.classList.toggle('on', i === ph); li.classList.toggle('done', i < ph); });
     $('phaseDesc').textContent = PHASES[ph];
   }
-  if (!disrupted && passedPeri && P.beta < 1) {
-    $('phaseDesc').textContent = 'r_p > r_t 이라 별이 조석 반지름 안으로 들어가지 않습니다. 별은 크게 늘어났다가 자체 중력으로 다시 뭉쳐 살아남습니다(β < 1, 부분 파괴에 가까운 경우).';
+  if (passedPeri && t - (tDis || 0) > 300 && frac.core > 0.05 && (partial || disrupted)) {
+    $('phaseDesc').textContent = `부분 조석 파괴: 별의 바깥층 ${(100 * (1 - frac.core)).toFixed(0)}% 만 떨어져 나가고, 중심핵 ${(100 * frac.core).toFixed(0)}% 는 자체 중력으로 다시 뭉쳐 살아남아 계속 날아갑니다. 떨어진 물질은 앞뒤 두 꼬리로 갈라져 한쪽은 묶이고 한쪽은 탈출합니다.` +
+      (ph === 3 ? ' 묶인 꼬리는 되돌아와 원반이 됩니다.' : '');
+  } else if (!disrupted && !partial && passedPeri) {
+    $('phaseDesc').textContent = 'r_p > r_t 이라 별이 조석 반지름 안으로 들어가지 않았고, 자체 중력이 조석력을 이겨 별이 그대로 살아남았습니다. 근점에서 크게 출렁였다가 다시 둥글어집니다.';
   }
-  $('tV').textContent = (disrupted ? '파괴 후 +' + Math.round(t - tDis).toLocaleString() : Math.round(t).toLocaleString());
-  $('rLabel').textContent = disrupted ? '가장 묶인 물질 귀환까지' : '별까지 거리 r';
-  $('rV').textContent = disrupted
+  $('tV').textContent = (disrupted || partial ? '파괴 후 +' + Math.round(t - tDis).toLocaleString() : Math.round(t).toLocaleString());
+  $('rLabel').textContent = disrupted || partial ? '가장 묶인 물질 귀환까지' : '별까지 거리 r';
+  $('rV').textContent = disrupted || partial
     ? (tMin === null ? '측정 중' : t - tDis < tMin ? Math.round(tMin - (t - tDis)).toLocaleString() : '돌아옴')
     : s.r.toFixed(1) + ' r_s';
   $('fpsV').textContent = fps.toFixed(0) + ' fps · 입자 ' + count.toLocaleString();
   $('speedV').textContent = (P.auto ? '자동 ' : '') + '×' + curSpeed.toFixed(1);
   if (canFloatBlend) {
     const pct = (x) => (x * 100).toFixed(0) + '%';
-    $('bStream').style.width = pct(frac.stream); $('bEsc').style.width = pct(frac.esc);
+    $('bCore').style.width = pct(frac.core); $('bStream').style.width = pct(frac.stream); $('bEsc').style.width = pct(frac.esc);
     $('bDisk').style.width = pct(frac.disk); $('bBH').style.width = pct(frac.bh);
-    $('pStream').textContent = pct(frac.stream); $('pEsc').textContent = pct(frac.esc);
+    $('pCore').textContent = pct(frac.core); $('pStream').textContent = pct(frac.stream); $('pEsc').textContent = pct(frac.esc);
     $('pDisk').textContent = pct(frac.disk); $('pBH').textContent = pct(frac.bh);
-    $('massNote').textContent = disrupted ? '' : '아직 한 덩어리';
+    $('massNote').textContent = frac.core > 0.995 ? '아직 한 덩어리' : '';
   } else {
     $('massNote').textContent = '이 GPU에서는 집계 불가';
   }
@@ -1025,18 +1331,18 @@ function drawGraph() {
   gctx.beginPath(); gctx.moveTo(L, 10); gctx.lineTo(L, H - B); gctx.lineTo(W - 10, H - B); gctx.stroke();
   gctx.fillStyle = '#9aa6bd'; gctx.font = '20px sans-serif';
   gctx.fillText('Ṁ', 8, 24); gctx.fillText('t / t_min', W - 110, H - 6);
-  const xs = (k) => L + (Math.log10(k) / Math.log10(30)) * (W - L - 14);   // k = t/tMin, 1..30
+  const xs = (k) => L + (Math.log10(k) / Math.log10(30)) * (W - L - 14);
   const ys = (v) => H - B - v * (H - B - 14);
   gctx.strokeStyle = '#ffb257'; gctx.lineWidth = 3; gctx.beginPath();
   for (let i = 0; i <= 200; i++) { const k = Math.pow(30, i / 200); const v = Math.pow(k, -5 / 3); i ? gctx.lineTo(xs(k), ys(v)) : gctx.moveTo(xs(k), ys(v)); }
   gctx.stroke();
   for (const k of [1, 3, 10, 30]) { gctx.fillText(String(k), xs(k) - 6, H - 8); }
-  if (disrupted && tMin !== null) {
+  if ((disrupted || partial) && tMin !== null) {
     const k = (t - tDis) / tMin;
     if (k >= 1 && k <= 30) {
       gctx.fillStyle = '#cfe3ff'; gctx.beginPath(); gctx.arc(xs(k), ys(Math.pow(k, -5 / 3)), 7, 0, Math.PI * 2); gctx.fill();
     } else if (k < 1) {
-      gctx.fillStyle = '#ff6a4d'; const x = L + Math.max(0, k) * 0; gctx.fillRect(x, 10, 3, H - B - 10);
+      gctx.fillStyle = '#ff6a4d'; gctx.fillRect(L, 10, 3, H - B - 10);
       gctx.fillStyle = '#9aa6bd'; gctx.fillText('귀환 전', L + 10, 30);
     }
   }
@@ -1051,7 +1357,7 @@ async function skipAhead(units) {
   const dt = 4.8; const total = Math.ceil(units / dt); let done = 0;
   while (done < total) {
     const chunk = Math.min(25, total - done);
-    for (let i = 0; i < chunk; i++) stepSim(dt);
+    for (let i = 0; i < chunk; i++) { stepSim(dt); if (i % 8 === 0) readStats(); }
     done += chunk;
     overlay.textContent = `시간을 앞당기는 중… ${Math.round(done / total * 100)}%`;
     await new Promise((r) => requestAnimationFrame(r));
@@ -1062,8 +1368,10 @@ async function skipAhead(units) {
 }
 
 /* ───────── 입력 ───────── */
-$('beta').addEventListener('input', (e) => { P.beta = +e.target.value; $('betaV').textContent = P.beta.toFixed(1); });
+$('beta').addEventListener('input', (e) => { P.beta = +e.target.value; $('betaV').textContent = P.beta.toFixed(2); });
 $('beta').addEventListener('change', () => restart());
+$('poly').addEventListener('change', (e) => { P.poly = +e.target.value; restart(); });
+$('ts').addEventListener('input', (e) => { P.tStar = +e.target.value; $('tsV').textContent = P.tStar.toLocaleString() + ' K'; computeMat.uniforms.tStar.value = P.tStar; });
 $('speed').addEventListener('input', (e) => { P.speed = +e.target.value; P.auto = false; $('auto').checked = false; });
 $('auto').addEventListener('change', (e) => { P.auto = e.target.checked; });
 $('n').addEventListener('change', (e) => { buildParticles(+e.target.value); restart(); });
@@ -1071,14 +1379,15 @@ $('view').addEventListener('change', (e) => { P.view = e.target.value; wantDist 
 $('guides').addEventListener('change', (e) => { P.guides = e.target.checked; });
 $('lq').addEventListener('change', (e) => { P.lq = +e.target.value; });
 $('dop').addEventListener('input', (e) => { P.doppler = +e.target.value; $('dopV').textContent = P.doppler.toFixed(2); });
-$('dg').addEventListener('input', (e) => { P.diskGain = +e.target.value; $('dgV').textContent = P.diskGain.toFixed(1); });
-$('tin').addEventListener('input', (e) => { P.tIn = +e.target.value; $('tinV').textContent = String(P.tIn); });
+$('expo').addEventListener('input', (e) => { P.expo = 2 ** +e.target.value; $('expoV').textContent = (+e.target.value >= 0 ? '+' : '') + (+e.target.value).toFixed(1) + ' EV'; });
+$('td').addEventListener('input', (e) => { P.tD = 10 ** +e.target.value; $('tdV').textContent = Math.round(P.tD).toLocaleString() + ' K'; });
+$('ae').addEventListener('change', (e) => { P.autoExpo = e.target.checked; });
 $('hr').addEventListener('input', (e) => { P.hRel = +e.target.value; $('hrV').textContent = P.hRel.toFixed(3); });
 $('restart').addEventListener('click', () => restart());
 $('pause').addEventListener('click', togglePause);
 $('skip').addEventListener('click', () => {
   const since = t - tDis;
-  if (disrupted && tMin !== null && since < tMin - 300) skipAhead(tMin - 300 - since);
+  if ((disrupted || partial) && tMin !== null && since < tMin - 300) skipAhead(tMin - 300 - since);
   else skipAhead(5000);
 });
 function togglePause() { P.paused = !P.paused; $('pause').textContent = P.paused ? '계속' : '일시정지'; }
@@ -1090,22 +1399,25 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
 });
-$('beta').value = P.beta; $('betaV').textContent = P.beta.toFixed(1);
-$('n').value = String(P.N); $('view').value = P.view;
+$('beta').value = P.beta; $('betaV').textContent = P.beta.toFixed(2);
+$('poly').value = String(P.poly); $('ts').value = P.tStar; $('tsV').textContent = P.tStar.toLocaleString() + ' K';
+$('td').value = Math.log10(P.tD); $('tdV').textContent = Math.round(P.tD).toLocaleString() + ' K';
+$('n').value = String(P.N); $('view').value = P.view; $('guides').checked = P.guides;
 if ([...$('lq').options].some((o) => +o.value === P.lq)) $('lq').value = String(P.lq);
+if (P.paused) $('pause').textContent = '계속';
 wantDist = { star: 55, wide: 800 }[P.view] ?? null;
 
 /* ───────── 메인 루프 ───────── */
 buildParticles(P.N);
 restart();
-if (q.get('warm')) { for (let i = 0; i < +q.get('warm'); i++) stepSim(4.8); }
+if (q.get('warm')) { for (let i = 0; i < +q.get('warm'); i++) { stepSim(4.8); if (i % 10 === 0) readStats(); } readStats(); }
 overlay.classList.add('hide');
 
 let last = performance.now(), fps = 60, curSpeed = P.speed, lastDt = 1;
 const tmpTarget = new THREE.Vector3();
 function loop(now) {
   requestAnimationFrame(loop);
-  const real = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // 첫 프레임의 시각이 스크립트 끝보다 이를 수 있다 — 음수 걸음 금지
+  const real = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   fps = fps * 0.95 + (1 / Math.max(real, 1e-3)) * 0.05;
   frame++;
 
@@ -1117,15 +1429,10 @@ function loop(now) {
     lastDt = dtSim;
   }
   if (frame % 12 === 0) readStats();
-
-  // 별의 빛무리: 파괴 뒤 빠르게 사라진다
-  starGlow.position.copy(s.pos);
-  starGlow.material.opacity = disrupted ? Math.max(0, 0.12 * (1 - (t - tDis) / 70)) : 0.12;
-  starGlow.visible = starGlow.material.opacity > 0.01 && s.r < 400;
+  if (frame % 15 === 0 && (disrupted || partial)) measureDisk();
   guides.visible = P.guides;
 
-  // 시점
-  controls.autoRotate = P.view === 'orbit';
+  controls.autoRotate = P.view === 'orbit' && !q.has('cam');
   if (P.view === 'star' && !disrupted) tmpTarget.copy(s.pos);
   else tmpTarget.set(0, 0, 0);
   controls.target.lerp(tmpTarget, P.view === 'star' ? 0.08 : 0.04);
@@ -1140,21 +1447,22 @@ function loop(now) {
 
   pointsMat.uniforms.tPos.value = rts[cur].textures[0];
   pointsMat.uniforms.tVel.value = rts[cur].textures[1];
-  pointsMat.uniforms.spread.value = disrupted ? THREE.MathUtils.clamp((t - tDis) / 1500, 0, 1) : 0;
-  // 찢긴 뒤 흐름이 성겨지면 불투명 원판 → 가산 빛으로 넘어간다
-  const wOp = disrupted ? 1 - THREE.MathUtils.smoothstep(t - tDis, 50, 280) : 1;
-  starMat.uniforms.wOp.value = wOp;
-  pointsMat.uniforms.wAdd.value = disrupted ? THREE.MathUtils.smoothstep(t - tDis, 0, 160) : 0;
-  starMat.uniforms.wRest.value = disrupted ? 1 - THREE.MathUtils.smoothstep(t - tDis, 0, 40) : 1;
-  starPoints.visible = wOp > 0.01;
   starMat.uniforms.tPos.value = rts[cur].textures[0]; starMat.uniforms.tVel.value = rts[cur].textures[1];
+  starMat.uniforms.starC.value.copy(computeMat.uniforms.starPos.value);
+  updatePhotosphere();
+  starMat.uniforms.eC.value.copy(ellip.center); starMat.uniforms.eInv.value.copy(ellip.invM); starMat.uniforms.eW.value = photo.visible ? ellip.w : 0; pointsMat.uniforms.eW.value = starMat.uniforms.eW.value;
+  pointsMat.uniforms.eC.value.copy(ellip.center); pointsMat.uniforms.eInv.value.copy(ellip.invM);
+  starPoints.visible = !canFloatBlend;     // 광구를 잴 수 없는 GPU 에서만 입자 원판으로 별을 그린다
   renderDiskMap(lastDt);
-  updateBH();
+  updateView();
   composer.render();
   if (frame % 6 === 0) updateUI(s, fps);
 }
 requestAnimationFrame(loop);
-window.__tde = { readStats, statBuf, frac, get frame() { return frame; }, get t() { return t; }, get disrupted() { return disrupted; }, renderer, rts: () => rts[cur], canFloatBlend, stepSim, computeMat, bhMat, mapMat, mapRT, camera, P };
+if (q.has('log')) setTimeout(() => { readStats(); if (disrupted || partial) measureDisk(); const s = starState(t);
+  console.log('TDELOG ' + JSON.stringify({ t: +t.toFixed(1), tDis: +tDis.toFixed(1), disrupted, partial, tMin: tMin && +tMin.toFixed(0), rStar: +s.r.toFixed(2), rp: +rp.toFixed(2), diskTmax: Math.round(diskTmax), ell: { w: +ellip.w.toFixed(3), axes: ellip.axes.map((a) => +a.toFixed(3)), coreN: +ellip.coreN.toFixed(3), vis: photo.visible, raw: Array.from(momBuf).map((x) => +x.toPrecision(4)) }, frac: Object.fromEntries(Object.entries(frac).map(([k, v]) => [k, +v.toFixed(4)])), poly: polyInfo }).replace(/"/g, "'")); }, 400);
+window.__tde = { readStats, frac, get frame() { return frame; }, get t() { return t; }, get tMin() { return tMin; }, get disrupted() { return disrupted; }, get partial() { return partial; },
+  renderer, rts: () => rts[cur], canFloatBlend, stepSim, computeMat, bhMat, mapMat, mapRT, camera, P, starState, get rp() { return rp; } };
 </script>
 </body>
 </html>
